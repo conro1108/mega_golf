@@ -52,6 +52,21 @@ restitution and static friction. The ball is deliberately built neutral
 (friction 1, restitution 0, frictionStatic 0) so the surface decides
 everything. Don't give the ball material properties.
 
+**`Body.setStatic` overwrites `restitution` to 0 and `friction` to 1,** and
+`Body.create` calls it *after* merging your options — so passing a material to
+`Bodies.*` on a static body silently loses both. Every wall in the game was dead
+and maximally grabby for months because of it: banks read as glue, `MATERIALS`
+restitution had never once reached the solver, and only `frictionStatic`
+surviving is what hid it. `applyMaterial` in `bodies.ts` puts them back; any new
+static body has to go through it.
+
+**Matter ignores restitution below a closing speed** — `Resolver._restingThresh`,
+whose default works out to 120 world units/sec along the contact normal whatever
+the tick rate. That is squarely inside the game: a ball crossing a room at 300
+and clipping a rail at 20° has 100 units/sec of normal speed, so it slid along
+the wall instead of banking off it. `game.ts` lowers the threshold, which is safe
+only because the game has one dynamic body and parks it itself.
+
 **A Matter circle has no rolling resistance** and will roll forever on a flat
 plane. `Material.rollingDecel` is the only reason the ball ever stops, and it is
 a **constant deceleration** applied as a force in `beforeUpdate` — not Matter's
@@ -63,9 +78,17 @@ the drag-to-power curve (`powerForDrag`) is a square root — the two compose so
 that pulling back twice as far goes twice as far. `frictionAir` is now air drag
 and nothing else.
 
-**There is no CCD.** The 120Hz tick in `units.ts` is what stops a 3-unit ball
-at 540 units/sec tunnelling through an 8-unit wall. Lowering it will silently
-break the top-down course.
+**There is no CCD.** The 160Hz tick in `units.ts` is what stops a 3-unit ball at
+720 units/sec tunnelling through an 8-unit wall — 4.5 units of travel per step.
+Lowering it will silently break the top-down course, which is why it is derived
+from `TEMPO` rather than written down.
+
+**Speed and shape are separate knobs.** `TEMPO` in `units.ts` scales launch
+speed by *k* and every acceleration (gravity, `rollingDecel`, the cup's pull) by
+*k²*, so every distance in the game — `v²/2a` for a putt, `v²/g` for an arc —
+stays exactly where it was and only the clock changes. "Too slow" is a tempo
+change and moves no par; "goes too far" is a materials change and moves all of
+them. Don't fix one with the other.
 
 ## Playtesting
 

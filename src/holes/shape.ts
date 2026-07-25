@@ -178,16 +178,18 @@ export function platform(
 /**
  * The standing walls at either end of a side-view hole.
  *
- * `board`, not `rubber`, for the same reason the top-down rooms are: a wall
- * that returns nine tenths of the ball's speed is a backboard. With these
- * bouncy, a launch fired past the pocket came back off the end wall and dropped
- * in anyway, so overcooking the one shot the hole asks for was free — Warm Up
- * holed in one on every single attempt, from a shot aimed well past the cup.
+ * `fence`, not `board` and certainly not `rubber`: the wall at the far end of a
+ * side-view hole stands directly behind the pocket, so anything it returns is a
+ * backboard. A launch fired past the pocket came back off the end wall and
+ * dropped in anyway, and overcooking the one shot the hole asks for was free —
+ * Warm Up aced from a shot aimed well past the cup, at the very top of the power
+ * ramp where there is no overshoot error left to punish it. Banking is the
+ * top-down course's game; here a wall is only the end of the room.
  */
 export function sides(width: number, height: number): Terrain[] {
   return [
-    { material: "board", points: [[-8, 0], [0, 0], [0, height], [-8, height]] },
-    { material: "board", points: [[width, 0], [width + 8, 0], [width + 8, height], [width, height]] },
+    { material: "fence", points: [[-8, 0], [0, 0], [0, height], [-8, height]] },
+    { material: "fence", points: [[width, 0], [width + 8, 0], [width + 8, height], [width, height]] },
   ];
 }
 

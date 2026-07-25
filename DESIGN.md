@@ -109,10 +109,16 @@ simulations there are two sets of physics to tune and two sets of bugs.
 
 ## Physics
 
-- **Matter.js**, used natively, at a fixed 120Hz tick. 2D rigid ball vs. static
+- **Matter.js**, used natively, at a fixed 160Hz tick. 2D rigid ball vs. static
   terrain: gravity (per-hole, see above), restitution, rolling resistance. Hole
   polygons *are* the collision geometry — there is no separate collision layer
   to keep in sync.
+- **How fast the game plays is one number** (`TEMPO` in `units.ts`), because
+  every distance in it is `v²/a`: scale launch speed by *k* and every
+  acceleration by *k²* and no hole changes, no par moves, and every shot simply
+  takes 1/*k* as long. Playtesting said the ball felt slow before it said
+  anything was mis-shaped, and those are separate complaints with separate
+  knobs.
 - **Rolling resistance is a constant deceleration, not damping.** This is a feel
   decision, not an implementation detail. Exponential damping — the obvious
   thing, and what this was at first — sheds the most speed while the ball is

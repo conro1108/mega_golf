@@ -30,6 +30,9 @@ export const FILL: Record<MaterialId, string> = {
   // meant to notice are the ones that glow.
   board: "#6a5a72",
   rubber: "#b8477f",
+  // The world's edge is drawn exactly as the rails it used to be made of: it is
+  // the same furniture, and only the physics of it changed.
+  fence: "#6a5a72",
 };
 
 /**
@@ -46,6 +49,7 @@ const BODY: Record<MaterialId, string> = {
   ice: "#4f7d99",
   board: "#3f3646",
   rubber: "#5d2746",
+  fence: "#3f3646",
 };
 
 const TOP: Record<MaterialId, string> = {
@@ -55,6 +59,7 @@ const TOP: Record<MaterialId, string> = {
   ice: "#c2ecf7",
   board: "#9c8ba6",
   rubber: "#e06fa6",
+  fence: "#9c8ba6",
 };
 
 function tracePolygon(ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[]): void {
@@ -492,6 +497,7 @@ const FLOOR: Record<MaterialId, string> = {
   ice: "#6da4bd",
   board: "#5e5266",
   rubber: "#a4487c",
+  fence: "#5e5266",
 };
 
 function drawTopDownWorld(ctx: CanvasRenderingContext2D, game: Game): void {

@@ -28,9 +28,32 @@ import {
   type Shot,
 } from "./world";
 import { BALL_RADIUS, CUP_RADIUS, LABEL, createBall, createHoleBodies, dataOf } from "./bodies";
-import { GRAVITY_SCALE, STEP_HZ, STEP_MS, STRIKE_FORCE, lieDrag, speedOf } from "./units";
+import {
+  ACCEL_SCALE,
+  GRAVITY_SCALE,
+  STEP_HZ,
+  STEP_MS,
+  STRIKE_FORCE,
+  TEMPO,
+  lieDrag,
+  speedOf,
+} from "./units";
 
-const { Body, Composite, Engine, Events, Runner, Sleeping, Vector } = Matter;
+const { Body, Composite, Engine, Events, Resolver, Runner, Sleeping, Vector } = Matter;
+
+/**
+ * Below this closing speed along the contact normal, Matter treats a collision
+ * as *resting* and ignores restitution entirely. The default, 2, works out to
+ * 120 world units/sec whatever the tick rate — so a ball crossing a room at 300
+ * and clipping a rail at anything under 20° had no bounce at all and slid along
+ * the wall it should have banked off. Grazing banks are most of the top-down
+ * game, so the threshold has to sit below them; 0.5 puts it at 30 units/sec,
+ * which is slower than any ball still worth calling moving (`REST_SPEED`).
+ *
+ * Safe to lower here because the game has exactly one dynamic body and parks it
+ * itself (see `settle`), so nothing depends on Matter damping a resting stack.
+ */
+Resolver._restingThresh = 0.5;
 
 /**
  * Fastest a clean lie can launch the ball; the input layer maps drag onto this.
@@ -38,7 +61,7 @@ const { Body, Composite, Engine, Events, Runner, Sleeping, Vector } = Matter;
  * max launch, so raising both in proportion keeps every hole's geometry
  * reachable while making the flight play out faster.
  */
-export const MAX_POWER = 540;
+export const MAX_POWER = 540 * TEMPO;
 
 /**
  * How much of a full swing a sand lie leaves you. Modest, because sand's own
@@ -72,21 +95,22 @@ export function powerForDrag(frac: number, maxPower: number): number {
  * The one place exponential damping is still the right model: air resistance
  * really does scale with speed, and a flying ball is not trying to stop.
  */
-const AIR_DRAG = lieDrag(0.06);
+const AIR_DRAG = lieDrag(0.06 * TEMPO);
 
 /**
  * Only a slow-enough ball is captured by the cup; a fast one is meant to lip
  * out. Under a constant rolling deceleration this is really a *distance*
- * setting: 110 units/sec is 13 units of roll left on green, so the ball has to
- * be arriving at the end of its travel, not merely passing through. Raise it
+ * setting: it leaves 13 units of roll on green — at any TEMPO, since both sides
+ * of `v²/2a` scale together — so the ball has to be arriving at the end of its
+ * travel, not merely passing through. Raise it
  * and the cup becomes a basket you can throw at from any power that gets there.
  */
-const CAPTURE_SPEED = 110;
+const CAPTURE_SPEED = 110 * TEMPO;
 /** Pull toward cup centre, in units/sec², applied while inside the cup sensor. */
-const CAPTURE_ACCEL = 900;
+const CAPTURE_ACCEL = 900 * ACCEL_SCALE;
 
 /** Below this speed, and in contact, the ball is a candidate for settling. */
-const REST_SPEED = 7;
+const REST_SPEED = 7 * TEMPO;
 /**
  * Consecutive resting steps required before the ball is declared settled.
  * Short, because rolling resistance is a constant deceleration: a ball under
@@ -136,8 +160,21 @@ export function createGame(hole: Hole): Game {
   // units/sec² verbatim. See units.ts.
   engine.gravity.scale = GRAVITY_SCALE;
 
+  // Gravity has to be right *before* the first step, not from the first shot:
+  // `applyForces` only runs while the ball is moving, so a hole that never set
+  // it here spent its whole pre-shot life under Matter's default (0, 1). On a
+  // top-down hole that is a phantom 1 unit/sec² downward with nothing to oppose
+  // it — the ball slid to the bottom rail on its own before you touched it.
+  const g0 = zoneAt(hole, hole.start[0], hole.start[1])?.gravity ?? hole.gravity ?? DEFAULT_GRAVITY;
+  engine.gravity.x = g0[0];
+  engine.gravity.y = g0[1];
+
   const ball = createBall(hole.start[0], hole.start[1]);
   Composite.add(engine.world, [...createHoleBodies(hole), ball]);
+  // Parked, not merely stationary: an awake ball at the tee is integrated every
+  // step, so any gravity at all creeps it off the spot the hole authored. It
+  // wakes on `strike`. Starts are authored resting on terrain (`restY`).
+  Sleeping.set(ball, true);
 
   const game: Game = {
     hole,

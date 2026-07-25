@@ -22,9 +22,11 @@
  * Straightaway is the one exception, deliberately: the opener has to teach the
  * power ramp, and it can't do that if the answer is "pull back all the way".
  *
- * The holes are in order of measured difficulty, which is also the order the
- * materials are introduced. Par comes from `npm run playtest` — what a careful
- * player actually scores — rather than from intuition.
+ * The holes are roughly in order of measured difficulty, and exactly in the
+ * order the materials are introduced — the second is what the ordering is
+ * really for, and it wins wherever the two disagree. Par comes from
+ * `npm run playtest` — what a careful player actually scores — rather than from
+ * intuition.
  *
  * The numbers those routes are built against, all from `MATERIALS`:
  *
@@ -145,7 +147,7 @@ export const TOP_DOWN_COURSE: Hole[] = [
   {
     name: "Frozen Vault",
     idea: "Ice everywhere except right around the cup — bank a fast line in, and the ring of sand is the only thing that stops you.",
-    par: 3,
+    par: 2,
     width: 480,
     height: 300,
     gravity: [0, 0],
@@ -283,7 +285,7 @@ export const TOP_DOWN_COURSE: Hole[] = [
   {
     name: "Bumper Alley",
     idea: "A corridor of round bumpers — there is no clean line, so pick which one you're bouncing off.",
-    par: 4,
+    par: 3,
     width: 560,
     height: 300,
     gravity: [0, 0],

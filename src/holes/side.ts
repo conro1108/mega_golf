@@ -58,14 +58,20 @@ export const SIDE_COURSE: Hole[] = [
   (() => {
     // Tee rise, a shallow dell, pocket on a plateau: the first arc, nothing else.
     const L: Pt[] = [[0, 210], [60, 204], [130, 212], [200, 226], [260, 222], [312, 196]];
-    // A 38-unit mouth, not 52. Pushing the pocket further out was the wrong
-    // lever and made the hole *easier*: the ace moved to the very top of the
-    // power ramp, and a shot played at maximum power has no overshoot error at
-    // all — the drag stops at the limit, so half the noise is simply clipped
-    // away. A greedy line's power wants to sit in the middle of the ramp, where
-    // being wrong is possible in both directions. Mouth width is the honest
-    // lever for how big a target the pocket is.
-    const P = pocket(360, 196, 270, { mouth: 38, lip: 11, depth: 18, half: 48 });
+    // A 30-unit mouth: 52 first, then 38, now this. Pushing the pocket further
+    // out was the wrong lever and made the hole *easier*: the ace moved to the
+    // very top of the power ramp, and a shot played at maximum power has no
+    // overshoot error at all — the drag stops at the limit, so half the noise is
+    // simply clipped away. A greedy line's power wants to sit in the middle of
+    // the ramp, where being wrong is possible in both directions. Mouth width is
+    // the honest lever for how big a target the pocket is.
+    //
+    // 38 was set against surfaces that had never actually bounced; with a live
+    // landing the best line aced 47% of the time, so the opener was a throw. 30
+    // brings it to 35%, and it is the last generous setting there is — the probe
+    // falls off a cliff to 13% at 28, because a mouth this size is only a few
+    // ball-widths of aim.
+    const P = pocket(360, 196, 270, { mouth: 30, lip: 11, depth: 18, half: 48 });
     const R: Pt[] = [[408, 196], [444, 202], [480, 208]];
     return {
       name: "Warm Up",
@@ -89,7 +95,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "The Beach",
       idea: "Land short and you plug in the sand; carry it clean and the pocket's right there.",
-      par: 3,
+      par: 2,
       width: 560,
       height: 270,
       start: [60, restY(L, 60)],
@@ -141,7 +147,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "Cold Open",
       idea: "A downhill ice shelf you can't stop on — land soft at the top, or skid off into the sand.",
-      par: 3,
+      par: 2,
       width: 620,
       height: 270,
       start: [56, restY(L, 56)],
@@ -164,7 +170,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "Needle's Eye",
       idea: "A wall with one window in it stands between you and the pocket — put the arc through the gap.",
-      par: 3,
+      par: 2,
       width: 640,
       height: 270,
       start: [60, restY(L, 60)],
@@ -198,7 +204,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "Stepping Stones",
       idea: "Three landings and two flooded gaps — read the whole chain of hops before you launch the first.",
-      par: 4,
+      par: 3,
       width: 720,
       height: 270,
       start: [56, restY(L, 56)],

@@ -7,7 +7,9 @@
  * Matter.js bodies.
  */
 
-export type MaterialId = "green" | "rough" | "sand" | "ice" | "board" | "rubber";
+import { ACCEL_SCALE } from "./units";
+
+export type MaterialId = "green" | "rough" | "sand" | "ice" | "board" | "rubber" | "fence";
 
 /**
  * A surface, in Matter.js's own terms — these are body options, passed
@@ -64,20 +66,28 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // real slope (`frictionStatic`), a modest bounce so a landing feels alive
   // without skittering, and the deceleration that sizes every hole's carry —
   // 480 puts a full launch 304 units away.
-  green: { restitution: 0.3, friction: 0.08, frictionStatic: 0.6, rollingDecel: 480 },
+  //
+  // `restitution` is a *side-view* number and only that: it is what a landing
+  // does, and a top-down hole never touches its floor as a collider. 0.15 turf,
+  // not 0.3: once restitution reached the solver at all (`applyMaterial` in
+  // bodies.ts) a full launch on flat ground finished 592 units out instead of
+  // 479, which is the sort of reach that quietly turns a two-arc side hole into
+  // a one-arc one. 0.15 lands at 527 — a landing that hops, on a course still
+  // sized to the arcs it was drawn for.
+  green: { restitution: 0.15, friction: 0.08, frictionStatic: 0.6, rollingDecel: 480 * ACCEL_SCALE },
   // Rough is the middle of the range green and sand leave empty, and it is a
   // hole-design tool rather than a hazard: ~120 units of carry, so crossing a
   // band of it costs you most of a shot without ending the shot. Sand became
   // near-impassable when rolling resistance stopped being proportional to
   // speed, which left nothing between "fine" and "dead".
-  rough: { restitution: 0.12, friction: 0.3, frictionStatic: 0.9, rollingDecel: 1200 },
+  rough: { restitution: 0.12, friction: 0.3, frictionStatic: 0.9, rollingDecel: 1200 * ACCEL_SCALE },
   // Sand takes the ball's energy rather than returning any of it: a shot that
   // arrives in a bunker should stop where it pitches, not skip or trickle on.
   // It grips hardest of anything — a plugged lie stays put on a real slope.
-  sand: { restitution: 0.02, friction: 0.6, frictionStatic: 1.4, rollingDecel: 3600 },
+  sand: { restitution: 0.02, friction: 0.6, frictionStatic: 1.4, rollingDecel: 3600 * ACCEL_SCALE },
   // Ice keeps ~2.4x a green carry, and has almost no static grip either: an
   // ice shelf sheds anything but a flat lie.
-  ice: { restitution: 0.3, friction: 0.002, frictionStatic: 0.05, rollingDecel: 200 },
+  ice: { restitution: 0.3, friction: 0.002, frictionStatic: 0.05, rollingDecel: 200 * ACCEL_SCALE },
   // The rail a top-down room is boxed in by. It banks — that is the whole
   // top-down game — but it is not a trampoline. Distance left after a bounce
   // goes as the square of what the rail returns, so 0.7 costs a bank about half
@@ -85,10 +95,23 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // mistake rather than a free second attempt, and not so much that playing
   // angles off the rails stops being worth doing. Rooms boxed in bouncy rubber
   // made every overshoot free and turned every hole into a backboard.
-  board: { restitution: 0.7, friction: 0.15, frictionStatic: 0.5, rollingDecel: 600 },
+  //
+  // Low `friction` because a rail is a cushion, not a brake: what it takes out
+  // of a ball should be the bounce, not the line. Worth knowing that this is a
+  // small effect — a graze at 20° keeps 87% of its speed here against 84% at
+  // 0.15 — and that it only became measurable at all once restitution reached
+  // the solver (see `applyMaterial` in bodies.ts).
+  board: { restitution: 0.7, friction: 0.06, frictionStatic: 0.25, rollingDecel: 600 * ACCEL_SCALE },
   // Bumpers, placed deliberately: these return the ball's line instead of
   // grabbing it, and are meant to read as special against the rails.
-  rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingDecel: 540 },
+  rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingDecel: 540 * ACCEL_SCALE },
+  // The edge of the world in a side-view hole (`sides` in shape.ts). Not a rail:
+  // its whole job is to stop the ball leaving, and it should read as the end of
+  // the room rather than as something to play off. Deliberately dead, because a
+  // live wall at the far end of a side-view hole is a backboard behind the cup —
+  // the trap DESIGN.md names — and it turned the opener into a 47% ace off a
+  // full-power shot the moment `board` restitution started reaching the solver.
+  fence: { restitution: 0.05, friction: 0.3, frictionStatic: 0.5, rollingDecel: 600 * ACCEL_SCALE },
 };
 
 export interface Terrain {
@@ -160,7 +183,7 @@ export interface Hole {
  * roll — a max shot lobs ~104 units high and carries ~416, about one screen,
  * and holes are sized to one or two of those. Top-down holes set `[0, 0]`.
  */
-export const DEFAULT_GRAVITY: readonly [number, number] = [0, 700];
+export const DEFAULT_GRAVITY: readonly [number, number] = [0, 700 * ACCEL_SCALE];
 
 /** Ray-casting point-in-polygon test, for the zone and material lookups. */
 export function pointInPolygon(px: number, py: number, points: readonly (readonly [number, number])[]): boolean {

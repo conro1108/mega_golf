@@ -1,9 +1,9 @@
 /**
  * World units <-> Matter.js units.
  *
- * Holes are authored in world units and seconds (a max launch is 540 units/sec,
- * side-view gravity is 700 units/sec²), because that is what hole geometry is
- * tuned against. Matter integrates in *pixels per timestep* and folds the
+ * Holes are authored in world units and seconds (a max launch is `MAX_POWER`
+ * units/sec, side-view gravity is `DEFAULT_GRAVITY`), because that is what hole
+ * geometry is tuned against. Matter integrates in *pixels per timestep* and folds the
  * timestep into its own numbers, so the two need a conversion — but only three
  * constants' worth, all derived from one identity rather than tuned by feel.
  *
@@ -17,13 +17,32 @@
  */
 
 /**
- * Physics ticks per second. 120 rather than 60 because the ball is a 3-unit
- * circle travelling up to 540 units/sec: at 60Hz that is 9 units of travel per
- * step against 8-unit-thick top-down walls, which tunnels. At 120Hz it is 4.5,
- * comfortably inside every wall in the game. Matter has no CCD, so this margin
- * is the only thing preventing it.
+ * How fast the game plays, as a multiple of the tempo the holes were laid out
+ * at — the one knob for "everything feels slow" that moves no geometry.
+ *
+ * Every distance in the game is `v² / a`: a putt's carry is `v²/2a` under
+ * rolling resistance, a lob's range is `v²/g`. So scaling launch speed by TEMPO
+ * and *every acceleration* by TEMPO² leaves all of them exactly where they
+ * were, while the clock on each shot shrinks by 1/TEMPO. Which is why the tuned
+ * numbers elsewhere are written as their original value times one of these:
+ * MAX_POWER and the rest-and-capture speeds by TEMPO, gravity and every
+ * `rollingDecel` by ACCEL_SCALE. Change this alone and no hole needs re-cutting
+ * and no par moves; change one side of it and the whole course does.
  */
-export const STEP_HZ = 120;
+export const TEMPO = 4 / 3;
+
+/** Gravity, rolling resistance, the cup's pull: see TEMPO. */
+export const ACCEL_SCALE = TEMPO * TEMPO;
+
+/**
+ * Physics ticks per second, scaled with TEMPO so a step is always the same
+ * *distance*. The ball is a 3-unit circle travelling up to `MAX_POWER`, and at
+ * 60Hz a 540-unit/sec ball moves 9 units per step against 8-unit-thick top-down
+ * walls, which tunnels. This keeps it at 4.5 units, comfortably inside every
+ * wall in the game. Matter has no CCD, so this margin is the only thing
+ * preventing it.
+ */
+export const STEP_HZ = Math.round(120 * TEMPO);
 
 /** Milliseconds per physics tick — the fixed delta handed to the Runner. */
 export const STEP_MS = 1000 / STEP_HZ;

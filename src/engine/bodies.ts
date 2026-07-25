@@ -114,6 +114,33 @@ function surfaceOptions(material: MaterialId): Matter.IChamferableBodyDefinition
   };
 }
 
+/**
+ * Put a surface's `restitution` and `friction` back on a static body.
+ *
+ * **`Body.setStatic` overwrites both** — to 0 and 1 — and `Body.create` calls it
+ * *after* merging the options, so passing them to `Bodies.*` silently loses
+ * them: every wall in the game was perfectly dead and maximally grabby, and no
+ * `MATERIALS` restitution or friction had ever reached the solver. A bank read
+ * as a ball hitting glue and every fairway gripped like a brake. Only
+ * `frictionStatic` survived, which is why the symptom wasn't obvious.
+ *
+ * Matter reads these off the *parent* of a colliding part (`Pair.update`), but
+ * set every part anyway, and `_original` with them, so a body Matter later
+ * makes dynamic restores the material rather than the placeholder.
+ */
+function applyMaterial(body: Matter.Body, material: MaterialId): void {
+  const m = MATERIALS[material];
+  for (const part of body.parts) {
+    part.restitution = m.restitution;
+    part.friction = m.friction;
+    const original = (part as { _original?: { restitution: number; friction: number } })._original;
+    if (original) {
+      original.restitution = m.restitution;
+      original.friction = m.friction;
+    }
+  }
+}
+
 function sensor(label: string, plugin: BodyData): Matter.IChamferableBodyDefinition {
   return { isStatic: true, isSensor: true, label, plugin, render: { visible: false } };
 }
@@ -148,7 +175,9 @@ export function createHoleBodies(hole: Hole): Matter.Body[] {
 
   for (const t of hole.terrain) {
     const body = polygonBody(t.points, surfaceOptions(t.material));
-    if (body) bodies.push(body);
+    if (!body) continue;
+    applyMaterial(body, t.material);
+    bodies.push(body);
   }
 
   // The cup sensor is wider than the cup itself: it is the region in which the

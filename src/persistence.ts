@@ -48,8 +48,12 @@ export interface BestRun {
  * v8: rolling resistance became a constant deceleration instead of exponential
  *     damping, and drag maps onto distance rather than onto speed. Every shot
  *     of a given power now finishes somewhere else.
+ * v9: surfaces finally bounce. Matter's `Body.setStatic` had been overwriting
+ *     every static body's restitution and friction, so no wall in the game had
+ *     ever bounced and every fairway gripped at maximum; and the whole game
+ *     stepped up a third in tempo on top of that.
  */
-const BEST_PREFIX = "megagolf:best:v8:";
+const BEST_PREFIX = "megagolf:best:v9:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {

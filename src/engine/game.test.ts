@@ -22,7 +22,7 @@ import {
   MAX_POWER,
   SAND_POWER_SCALE,
 } from "./game";
-import { speedOf } from "./units";
+import { STEP_HZ, speedOf } from "./units";
 import type { Hole, MaterialId } from "./world";
 
 /** A bare hole with nothing in it but a floor rule, for measuring. */
@@ -58,10 +58,11 @@ describe("world units", () => {
 
   it("falls at the hole's authored gravity", () => {
     // 700 units/sec² for a quarter second is 175 units/sec, less a little air
-    // drag on a ball touching nothing.
+    // drag on a ball touching nothing. In steps rather than ticks, because a
+    // hole authors gravity in units/sec² and STEP_HZ moves with TEMPO.
     const game = createGame(room({ gravity: [0, 700] }));
     placeBall(game, 2000, 100);
-    for (let i = 0; i < 30; i++) stepGame(game);
+    for (let i = 0; i < STEP_HZ / 4; i++) stepGame(game);
     expect(speedOf(game.ball.velocity)).toBeGreaterThan(170);
     expect(speedOf(game.ball.velocity)).toBeLessThan(178);
   });
@@ -187,10 +188,11 @@ describe("coming to rest", () => {
 describe("the cup", () => {
   it("takes a ball that arrives slowly", () => {
     const hole = floorRoom("green");
-    // 500 is worth ~260 units of carry against a cup 250 away, so the ball
-    // arrives with the last of its speed — which is what should drop.
+    // 93% of a full swing is worth ~260 units of carry against a cup 250 away,
+    // so the ball arrives with the last of its speed — which is what should
+    // drop. As a fraction, so the test measures carry rather than TEMPO.
     const game = createGame({ ...hole, cup: [300, 2000] });
-    const r = simulateShot(game, { angle: 0, power: 500 });
+    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.93 });
     expect(r.state).toBe("holed");
   });
 
@@ -213,7 +215,7 @@ describe("hazards and bounds", () => {
 
   it("charges a stroke and puts the ball back where it was safe", () => {
     const game = createGame(hazardRoom());
-    const r = simulateShot(game, { angle: 0, power: 450 });
+    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.83 });
     // One for the shot, one for getting wet.
     expect(r.strokes).toBe(2);
     expect(r.state).toBe("resting");
@@ -227,13 +229,13 @@ describe("hazards and bounds", () => {
       ...base,
       hazards: [{ points: base.hazards![0].points, penalty: 3 }],
     });
-    expect(simulateShot(game, { angle: 0, power: 450 }).strokes).toBe(4);
+    expect(simulateShot(game, { angle: 0, power: MAX_POWER * 0.83 }).strokes).toBe(4);
   });
 
   it("treats leaving the world the same way", () => {
     const hole = room({ gravity: [0, 700], width: 400, height: 400, start: [200, 100] });
     const game = createGame(hole);
-    const r = simulateShot(game, { angle: Math.PI / 2, power: 400 });
+    const r = simulateShot(game, { angle: Math.PI / 2, power: MAX_POWER * 0.74 });
     expect(r.strokes).toBe(2);
     expect(game.ball.position.y).toBeCloseTo(100, 4);
   });
@@ -245,7 +247,7 @@ describe("hazards and bounds", () => {
       // Sits before the water; passing through it moves the reset point.
       checkpoints: [{ x: 130, y: 2000, radius: 20 }],
     });
-    const r = simulateShot(game, { angle: 0, power: 450 });
+    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.83 });
     expect(game.checkpointsHit[0]).toBe(true);
     expect(r.strokes).toBe(2);
     expect(game.ball.position.x).toBeCloseTo(130, 4);
