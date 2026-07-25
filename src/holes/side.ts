@@ -170,7 +170,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "Needle's Eye",
       idea: "A wall with one window in it stands between you and the pocket — put the arc through the gap.",
-      par: 2,
+      par: 3,
       width: 640,
       height: 270,
       start: [60, restY(L, 60)],

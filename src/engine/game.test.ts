@@ -97,11 +97,11 @@ describe("materials", () => {
   });
 
   it("gives green roughly the carry its rolling resistance predicts", () => {
-    // A constant deceleration a stops a launch of speed v after v²/2a — 434
+    // A constant deceleration a stops a launch of speed v after v²/2a — ~648
     // units for green at the current GLIDE. Every top-down hole is sized
     // against that number, so drift here silently re-tunes all of them.
-    expect(carry("green")).toBeGreaterThan(370);
-    expect(carry("green")).toBeLessThan(500);
+    expect(carry("green")).toBeGreaterThan(560);
+    expect(carry("green")).toBeLessThan(740);
   });
 
   /**
@@ -188,11 +188,11 @@ describe("coming to rest", () => {
 describe("the cup", () => {
   it("takes a ball that arrives slowly", () => {
     const hole = floorRoom("green");
-    // 78% of a full swing is worth ~260 units of carry against a cup 250 away,
+    // 63% of a full swing is worth ~260 units of carry against a cup 250 away,
     // so the ball arrives with the last of its speed — which is what should
     // drop. As a fraction, so the test measures carry rather than the globals.
     const game = createGame({ ...hole, cup: [300, 2000] });
-    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.78 });
+    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.63 });
     expect(r.state).toBe("holed");
   });
 
@@ -292,7 +292,7 @@ describe("terrain", () => {
   it("bounces off a wall instead of passing through it", () => {
     const game = createGame({
       ...floorRoom("green"),
-      // Inside green's 304-unit carry, so the ball genuinely arrives at it.
+      // Inside green's 648-unit carry, so the ball genuinely arrives at it.
       terrain: [{ material: "rubber", points: [[250, 1800], [290, 1800], [290, 2200], [250, 2200]] }],
     });
     const r = simulateShot(game, { angle: 0, power: MAX_POWER });

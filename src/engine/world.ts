@@ -52,8 +52,8 @@ export interface Material {
    *
    * Two consequences worth knowing before touching a number here:
    *
-   * - Carry is `v² / 2a`, so a launch of MAX_POWER on green travels ~405 units
-   *   (the authored 480 through `decel`, which is where GLIDE is applied).
+   * - Carry is `v² / 2a`, so a launch of MAX_POWER on green travels ~648 units
+   *   (the authored 300 through `decel`, which is where GLIDE is applied).
    *   Every hole is sized against that number, so changing it moves the course.
    * - Distance is quadratic in launch speed, which is why the drag-to-power
    *   curve in `session.ts` is a square root: the two compose to "pull back
@@ -66,7 +66,15 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // Green is the reference surface: enough bite to hold a settled ball on a
   // real slope (`frictionStatic`), a modest bounce so a landing feels alive
   // without skittering, and the deceleration that sizes every hole's carry —
-  // 480 puts a full launch 405 units away, at the current GLIDE.
+  // 300 puts a full launch 648 units away, at the current GLIDE.
+  //
+  // 300, not 480: green at 480 read as felt with the nap up. A ball should hold
+  // its line like a pool ball across cloth — keep its speed, then stop — and at
+  // 480 it spent the back half of every shot visibly dying. The cost is real and
+  // is paid in geometry, not here: 648 units of carry is longer than most
+  // top-down rooms were cut for, so Straightaway, Dogleg, Backboard and Crosscut
+  // were re-cut around it (`top-down.ts`) and four pars moved. `friction` came
+  // down with it — 0.08 scrubbed more off a shallow graze than cloth should.
   //
   // `restitution` is a *side-view* number and only that: it is what a landing
   // does, and a top-down hole never touches its floor as a collider. 0.15 turf,
@@ -75,20 +83,21 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // 479, which is the sort of reach that quietly turns a two-arc side hole into
   // a one-arc one. 0.15 lands at 527 — a landing that hops, on a course still
   // sized to the arcs it was drawn for.
-  green: { restitution: 0.15, friction: 0.08, frictionStatic: 0.6, rollingDecel: decel(480) },
+  green: { restitution: 0.15, friction: 0.05, frictionStatic: 0.6, rollingDecel: decel(300) },
   // Rough is the middle of the range green and sand leave empty, and it is a
-  // hole-design tool rather than a hazard: ~162 units of carry against green's
-  // 405, so crossing a band of it costs you most of a shot without ending it. Sand became
+  // hole-design tool rather than a hazard: ~237 units of carry against green's
+  // 648, so crossing a band of it costs you most of a shot without ending it. Sand became
   // near-impassable when rolling resistance stopped being proportional to
   // speed, which left nothing between "fine" and "dead".
-  rough: { restitution: 0.12, friction: 0.3, frictionStatic: 0.9, rollingDecel: decel(1200) },
+  rough: { restitution: 0.12, friction: 0.3, frictionStatic: 0.9, rollingDecel: decel(820) },
   // Sand takes the ball's energy rather than returning any of it: a shot that
   // arrives in a bunker should stop where it pitches, not skip or trickle on.
   // It grips hardest of anything — a plugged lie stays put on a real slope.
   sand: { restitution: 0.02, friction: 0.6, frictionStatic: 1.4, rollingDecel: decel(3600) },
-  // Ice keeps ~2.4x a green carry, and has almost no static grip either: an
-  // ice shelf sheds anything but a flat lie.
-  ice: { restitution: 0.3, friction: 0.002, frictionStatic: 0.05, rollingDecel: decel(200) },
+  // Ice keeps ~2.4x a green carry — it came down with green to hold that ratio,
+  // because ice is only ice against the green beside it — and has almost no
+  // static grip either: an ice shelf sheds anything but a flat lie.
+  ice: { restitution: 0.3, friction: 0.002, frictionStatic: 0.05, rollingDecel: decel(125) },
   // The rail a top-down room is boxed in by. It banks — that is the whole
   // top-down game — but it is not a trampoline. Distance left after a bounce
   // goes as the square of what the rail returns, so 0.7 costs a bank about half
@@ -102,17 +111,17 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // small effect — a graze at 20° keeps 87% of its speed here against 84% at
   // 0.15 — and that it only became measurable at all once restitution reached
   // the solver (see `applyMaterial` in bodies.ts).
-  board: { restitution: 0.7, friction: 0.06, frictionStatic: 0.25, rollingDecel: decel(600) },
+  board: { restitution: 0.7, friction: 0.06, frictionStatic: 0.25, rollingDecel: decel(375) },
   // Bumpers, placed deliberately: these return the ball's line instead of
   // grabbing it, and are meant to read as special against the rails.
-  rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingDecel: decel(540) },
+  rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingDecel: decel(340) },
   // The edge of the world in a side-view hole (`sides` in shape.ts). Not a rail:
   // its whole job is to stop the ball leaving, and it should read as the end of
   // the room rather than as something to play off. Deliberately dead, because a
   // live wall at the far end of a side-view hole is a backboard behind the cup —
   // the trap DESIGN.md names — and it turned the opener into a 47% ace off a
   // full-power shot the moment `board` restitution started reaching the solver.
-  fence: { restitution: 0.05, friction: 0.3, frictionStatic: 0.5, rollingDecel: decel(600) },
+  fence: { restitution: 0.05, friction: 0.3, frictionStatic: 0.5, rollingDecel: decel(375) },
 };
 
 export interface Terrain {

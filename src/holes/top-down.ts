@@ -32,12 +32,12 @@
  *
  * | surface | carry from a full swing |
  * |---------|-------------------------|
- * | green   | 405 |
- * | rough   | 162 |
- * | sand    |  54 |
- * | ice     | 972 |
+ * | green   |  648 |
+ * | rough   |  237 |
+ * | sand    |   54 |
+ * | ice     | 1555 |
  *
- * So a cup more than ~400 units from the tee cannot be reached in one, a band
+ * So a cup more than ~650 units from the tee cannot be reached in one, a band
  * of rough costs most of a shot to cross, and ice is a road you cannot stop on.
  * These are a third longer than the numbers most of these rooms were first cut
  * to — `GLIDE` in units.ts — which is why several of them now play a stroke
@@ -72,31 +72,32 @@ export const TOP_DOWN_COURSE: Hole[] = [
     name: "Straightaway",
     idea: "Nothing here but distance: the cup is further than one swing, so the first shot is a lag and the second is the putt.",
     par: 2,
-    width: 640,
+    width: 840,
     height: 270,
     gravity: [0, 0],
     floor: "green",
     // The one hole on the course with no greedy route, on purpose: it is where
     // you learn that pulling back twice as far goes twice as far, and it can
-    // only teach that if the answer isn't "pull back all the way". 464 units
-    // against a 405-unit full swing puts the cup out of reach by design, so
+    // only teach that if the answer isn't "pull back all the way". 704 units
+    // against a 648-unit full swing puts the cup out of reach by design, so
     // there is no ace to chase and nothing to read but the power ramp.
     //
-    // The room grew with the carry: at 480 wide it was a hole whose whole idea
+    // The room grew with the carry twice now, 480 wide and then 640: it is a
+    // hole whose whole idea
     // — the cup is further than one swing — stopped being true the moment the
     // ball started running further. A hole built on a distance owns that
     // distance and has to be re-cut when it moves.
     start: [56, 135],
-    cup: [520, 135],
-    terrain: [...room(640, 270)],
+    cup: [760, 135],
+    terrain: [...room(840, 270)],
   },
 
   {
     name: "Dogleg",
     idea: "A wall with a needle in it: thread the gap and the cup is one putt away, miss it and you're back where you started.",
-    par: 3,
-    width: 580,
-    height: 290,
+    par: 2,
+    width: 870,
+    height: 435,
     gravity: [0, 0],
     floor: "green",
     // Safe: down and through the wide gap at the bottom, across the shag, then
@@ -106,36 +107,37 @@ export const TOP_DOWN_COURSE: Hole[] = [
     // if it goes. The bet is honest because the barrier is bowed: a miss
     // rebounds off a face angled away from where you wanted to be.
     //
-    // The room and the cup both moved out with the carry: at 500 wide the cup
-    // sat 389 units from the tee against a 405-unit swing, so a threaded needle
-    // didn't leave a putt, it *was* the putt — the hole aced 67% of the time and
-    // its whole bet stopped being a bet. 469 units puts the reward back where
-    // the comment above says it is.
-    start: [60, 150],
-    cup: [520, 60],
+    // The room and the cup move out every time the carry does, and the whole
+    // room scales with them: at 580 wide against a 648-unit swing a threaded
+    // needle didn't leave a putt, it *was* the putt — the hole played 83% under
+    // par and its bet stopped being a bet. Scaling the room keeps the needle's
+    // gap-over-range, and so the thread, exactly where it was drawn; 704 units
+    // of tee-to-cup against 648 of carry puts the reward back a putt away.
+    start: [90, 225],
+    cup: [780, 90],
     terrain: [
-      ...room(580, 290),
+      ...room(870, 435),
       // Bowed, not straight: the face you bank off is a different angle
       // depending on where you hit it, which is the whole lesson of the hole.
-      // The needle is 20 units of gap for a 6-unit ball, at 165 units of range:
+      // The needle is 30 units of gap for a 6-unit ball, at 248 units of range:
       // about a degree and a half of aim either side of centre. Wider than that
       // and threading it is free, which is how this hole spent a while having a
       // shortcut nobody had to think about.
-      { material: "rubber", points: thickCurve([[228, 8], [214, 56], [224, 106]], 8) },
-      { material: "rubber", points: thickCurve([[226, 126], [214, 184], [226, 240]], 8) },
+      { material: "rubber", points: thickCurve([[342, 12], [321, 84], [336, 159]], 12) },
+      { material: "rubber", points: thickCurve([[339, 189], [321, 276], [339, 360]], 12) },
     ],
     // Shag across the bottom corridor, so going round is genuinely the slow way
     // rather than merely the longer one.
-    zones: [{ points: [[40, 204], [330, 204], [330, 282], [40, 282]], floor: "rough" }],
+    zones: [{ points: [[60, 306], [495, 306], [495, 423], [60, 423]], floor: "rough" }],
     // The pond punishes the *safe* route's overrun, so laying up is a shot you
     // still have to control rather than a free move.
-    hazards: [{ points: blob([[336, 236], [424, 228], [452, 256], [392, 280], [336, 274]]) }],
+    hazards: [{ points: blob([[504, 354], [636, 342], [678, 384], [588, 420], [504, 411]]) }],
   },
 
   {
     name: "Sand Court",
     idea: "One gap through the divider, and a graded trap past it: shag at the rim, sand at the heart.",
-    par: 3,
+    par: 2,
     width: 480,
     height: 270,
     gravity: [0, 0],
@@ -188,9 +190,9 @@ export const TOP_DOWN_COURSE: Hole[] = [
   {
     name: "Backboard",
     idea: "A moat with one causeway through it, and a curved wall behind the cup that turns a hot shot back in — the one hole you are meant to go straight at.",
-    par: 3,
-    width: 480,
-    height: 320,
+    par: 2,
+    width: 720,
+    height: 480,
     gravity: [0, 0],
     floor: "green",
     // Safe: round the left end of the moat and up the outside, three unhurried
@@ -201,13 +203,13 @@ export const TOP_DOWN_COURSE: Hole[] = [
     // There is no arc in top-down, so a moat is a *wall you are penalised for*,
     // not something to carry. A hazard laid straight across the greedy line
     // simply deletes it; it has to have a way through.
-    start: [178, 300],
-    cup: [330, 80],
+    start: [267, 450],
+    cup: [495, 120],
     terrain: [
-      ...room(480, 320),
+      ...room(720, 480),
       // Shallow and short: it returns a ball that came in hot and roughly
       // right, rather than funnelling in anything that arrives.
-      { material: "rubber", points: thickCurve([[292, 44], [340, 36], [378, 60], [388, 100]], 7) },
+      { material: "rubber", points: thickCurve([[438, 66], [510, 54], [567, 90], [582, 150]], 10) },
     ],
     hazards: [
       // The causeway is a diagonal *corridor*, not a doorway: the line has to
@@ -216,8 +218,8 @@ export const TOP_DOWN_COURSE: Hole[] = [
       // this and the hole tips over from a gamble into a tax — at 80 units deep
       // even a careful player took the water often enough to average worse than
       // bogey, on a hole whose whole pitch is that the brave line is available.
-      { points: [[110, 174], [208, 174], [208, 244], [110, 244]] },
-      { points: [[274, 174], [400, 174], [400, 244], [274, 244]] },
+      { points: [[165, 261], [312, 261], [312, 366], [165, 366]] },
+      { points: [[411, 261], [600, 261], [600, 366], [411, 366]] },
     ],
   },
 
@@ -253,27 +255,27 @@ export const TOP_DOWN_COURSE: Hole[] = [
     name: "Crosscut",
     idea: "Ice on one crossing, shag on the other, and a peg splitting the room — the fast line and the controlled line can't both be yours.",
     par: 3,
-    width: 500,
-    height: 320,
+    width: 750,
+    height: 480,
     gravity: [0, 0],
     floor: "green",
     // Safe: the shag crossing, which is slow enough to stop wherever you like
     // and costs a stroke for the privilege. Greedy: the ice express along the
     // top, which reaches the far wall in one but arrives with everything still
     // on it, so the bank off that wall has to be the shot you meant.
-    start: [40, 40],
-    cup: [460, 280],
+    start: [60, 60],
+    cup: [690, 420],
     terrain: [
-      ...room(500, 320),
-      { material: "rubber", points: [[230, 150], [270, 150], [270, 190], [230, 190]] },
+      ...room(750, 480),
+      { material: "rubber", points: [[345, 225], [405, 225], [405, 285], [345, 285]] },
     ],
     zones: [
-      { points: [[40, 40], [460, 40], [460, 140], [40, 140]], floor: "ice" },
-      { points: [[40, 180], [460, 180], [460, 280], [40, 280]], floor: "rough" },
+      { points: [[60, 60], [690, 60], [690, 210], [60, 210]], floor: "ice" },
+      { points: [[60, 270], [690, 270], [690, 420], [60, 420]], floor: "rough" },
     ],
     // At the far end of the ice, where a shot that kept everything it left with
     // ends up. The express lane has to have somewhere to crash.
-    hazards: [{ points: blob([[398, 92], [462, 100], [464, 160], [400, 156]]) }],
+    hazards: [{ points: blob([[597, 138], [693, 150], [696, 240], [600, 234]]) }],
   },
 
   {
@@ -328,7 +330,7 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 8,
     /**
      * Sized to how far the ball actually goes. A max top-down shot on green
-     * travels ~304 units, so this room's ~2300-unit route is about eight good
+     * travels ~648 units, so this room's ~2300-unit route is about four good
      * strikes. An earlier draft was 1400x760 — visually mega, but fifteen-plus
      * shots of pure travel, and no search could finish it inside par.
      */

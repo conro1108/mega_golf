@@ -54,8 +54,11 @@ export interface BestRun {
  *     stepped up a third in tempo on top of that.
  * v10: GLIDE — every surface's rolling resistance cut by a quarter, so every
  *     shot in the game runs a third further, and two rooms re-cut to match.
+ * v11: the surfaces themselves went slick — green from 480 to 300, and the rest
+ *     of the table with it — so the ball holds its line like a pool ball across
+ *     cloth. Four top-down rooms re-cut around the longer carry.
  */
-const BEST_PREFIX = "megagolf:best:v10:";
+const BEST_PREFIX = "megagolf:best:v11:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {

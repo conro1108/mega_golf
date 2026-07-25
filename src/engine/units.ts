@@ -39,7 +39,7 @@ export const ACCEL_SCALE = TEMPO * TEMPO;
  * knob for "the ball should run more", and the *opposite* of TEMPO in what it
  * costs. Carry is `v²/2a`, so this multiplies every distance in the game by
  * 1/GLIDE and moves the holes underneath it: at 0.75 a full swing on green
- * travels 405 units rather than 304, a third of a top-down room further. Expect
+ * travels 648 units rather than 486, a third of a top-down room further. Expect
  * pars to move, and expect any hole whose idea is a *distance* — "further than
  * one swing", "two drives and a putt" — to need re-cutting to match.
  *
