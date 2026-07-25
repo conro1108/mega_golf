@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { holedBallSprite } from "./draw";
+import { draw, holedBallSprite } from "./draw";
 import { createGame, placeBall, BALL_RADIUS } from "../engine/game";
 import { ALL_HOLES as HOLES } from "../holes";
 
@@ -52,4 +52,52 @@ describe("holedBallSprite", () => {
     expect(s.y).toBeCloseTo(cy, 6);
     expect(s.r).toBeLessThan(BALL_RADIUS);
   });
+});
+
+/**
+ * Water is authored as `hole.hazards` and drawn by whichever world renderer
+ * matches the perspective — and for a while only the side-view one drew it, so
+ * top-down ponds existed in the physics and on the minimap but not on screen.
+ * This paints every hole that has water and checks the pool colour is actually
+ * used.
+ */
+describe("hazards are visible in both perspectives", () => {
+  /** A canvas context that records the fill colour of everything painted. */
+  function recordingCtx(): { ctx: CanvasRenderingContext2D; fills: string[] } {
+    const fills: string[] = [];
+    const state: Record<string, unknown> = { fillStyle: "", strokeStyle: "" };
+    const ctx = new Proxy(state, {
+      get(_t, prop: string) {
+        if (prop in state) return state[prop];
+        if (prop === "measureText") return () => ({ width: 10 });
+        if (prop === "createLinearGradient" || prop === "createRadialGradient") {
+          return () => ({ addColorStop: () => {} });
+        }
+        if (prop === "fill" || prop === "fillRect" || prop === "fillText") {
+          return () => fills.push(String(state.fillStyle));
+        }
+        return () => {};
+      },
+      set(_t, prop: string, value) {
+        state[prop] = value;
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
+    return { ctx, fills };
+  }
+
+  const watery = HOLES.filter((h) => (h.hazards?.length ?? 0) > 0);
+
+  it("has water on both courses to check", () => {
+    expect(watery.some((h) => h.gravity?.[1] === 0)).toBe(true);
+    expect(watery.some((h) => h.gravity === undefined || h.gravity[1] !== 0)).toBe(true);
+  });
+
+  for (const hole of watery) {
+    it(`paints the ponds on ${hole.name}`, () => {
+      const { ctx, fills } = recordingCtx();
+      draw(ctx, createGame(hole), 0, 0);
+      expect(fills.some((f) => f.includes("48, 98, 172"))).toBe(true);
+    });
+  }
 });

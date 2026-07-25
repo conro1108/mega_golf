@@ -440,6 +440,47 @@ function drawWater(
   ctx.restore();
 }
 
+/**
+ * Water from above: the same pool colour, but a shoreline all the way round
+ * instead of a surface line along the top. Seen in plan view a pond has no
+ * "top", and the side-view treatment read as a stripe of lighter blue floating
+ * inside a blue shape.
+ */
+function drawTopDownPond(
+  ctx: CanvasRenderingContext2D,
+  points: readonly (readonly [number, number])[],
+  frame: number,
+): void {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const [x, y] of points) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  traceShape(ctx, points, 10);
+  ctx.fillStyle = "rgba(48, 98, 172, 0.85)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(126, 168, 224, 0.5)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.save();
+  traceShape(ctx, points, 10);
+  ctx.clip();
+  // Two drifting glints, so a pond reads as liquid at a glance.
+  ctx.fillStyle = "rgba(180, 208, 240, 0.35)";
+  const t = frame * 0.02;
+  for (let k = 0; k < 2; k++) {
+    const gx = minX + (Math.sin(t + k * 2.4) * 0.5 + 0.5) * (maxX - minX) * 0.9;
+    const gy = minY + (maxY - minY) * (0.35 + k * 0.3);
+    ctx.fillRect(gx, gy, 10 - k * 3, 1.2);
+  }
+  ctx.restore();
+}
+
 /** Top-down: mow stripes, patterned zones, walls with cast shadows. */
 // Floor variants, a step deeper than FILL: a full-screen sheet of the raw
 // material colour (ice especially) glared like a different game next to the
@@ -522,6 +563,12 @@ function drawTopDownWorld(ctx: CanvasRenderingContext2D, game: Game): void {
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
+  }
+  // Ponds. These used to be drawn only in the side view, so top-down water was
+  // a hazard you could see on the minimap and nowhere else — the ball simply
+  // died on open green.
+  if (hole.hazards) {
+    for (const h of hole.hazards) drawTopDownPond(ctx, h.points, juice.frame);
   }
   // Walls cast a small shadow onto the floor, which is what makes them read
   // as standing up out of it rather than painted on.
