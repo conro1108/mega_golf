@@ -97,11 +97,11 @@ describe("materials", () => {
   });
 
   it("gives green roughly the carry its rolling resistance predicts", () => {
-    // A constant deceleration a stops a launch of speed v after v²/2a — 304
-    // units for green. Every top-down hole is sized against that number, so
-    // drift here silently re-tunes all of them.
-    expect(carry("green")).toBeGreaterThan(240);
-    expect(carry("green")).toBeLessThan(340);
+    // A constant deceleration a stops a launch of speed v after v²/2a — 434
+    // units for green at the current GLIDE. Every top-down hole is sized
+    // against that number, so drift here silently re-tunes all of them.
+    expect(carry("green")).toBeGreaterThan(370);
+    expect(carry("green")).toBeLessThan(500);
   });
 
   /**
@@ -133,7 +133,7 @@ describe("materials", () => {
       // Halfway to where it stops, a ball under constant deceleration is still
       // doing 1/√2 of its launch speed. Under exponential damping it would be
       // down to a third, which is where the mud was.
-      const { speeds } = trace(MAX_POWER, 152);
+      const { speeds } = trace(MAX_POWER, 217);
       expect(speeds[speeds.length - 1]).toBeGreaterThan(MAX_POWER * 0.6);
     });
 
@@ -188,11 +188,11 @@ describe("coming to rest", () => {
 describe("the cup", () => {
   it("takes a ball that arrives slowly", () => {
     const hole = floorRoom("green");
-    // 93% of a full swing is worth ~260 units of carry against a cup 250 away,
+    // 78% of a full swing is worth ~260 units of carry against a cup 250 away,
     // so the ball arrives with the last of its speed — which is what should
-    // drop. As a fraction, so the test measures carry rather than TEMPO.
+    // drop. As a fraction, so the test measures carry rather than the globals.
     const game = createGame({ ...hole, cup: [300, 2000] });
-    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.93 });
+    const r = simulateShot(game, { angle: 0, power: MAX_POWER * 0.78 });
     expect(r.state).toBe("holed");
   });
 

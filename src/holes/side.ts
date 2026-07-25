@@ -95,7 +95,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "The Beach",
       idea: "Land short and you plug in the sand; carry it clean and the pocket's right there.",
-      par: 2,
+      par: 3,
       width: 560,
       height: 270,
       start: [60, restY(L, 60)],
@@ -231,7 +231,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "Water Hazard",
       idea: "Two carries over open water, with one small island to stand on in between.",
-      par: 4,
+      par: 3,
       width: 700,
       height: 270,
       start: [60, restY(L, 60)],
@@ -303,7 +303,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "High Dive",
       idea: "Steer a long fall: the bumpers on the way down are the only thing that moves you sideways into the pocket.",
-      par: 3,
+      par: 2,
       width: 330,
       height: 760,
       start: [50, 37],

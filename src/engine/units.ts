@@ -35,6 +35,33 @@ export const TEMPO = 4 / 3;
 export const ACCEL_SCALE = TEMPO * TEMPO;
 
 /**
+ * How much of its authored rolling resistance a surface actually gets — the
+ * knob for "the ball should run more", and the *opposite* of TEMPO in what it
+ * costs. Carry is `v²/2a`, so this multiplies every distance in the game by
+ * 1/GLIDE and moves the holes underneath it: at 0.75 a full swing on green
+ * travels 405 units rather than 304, a third of a top-down room further. Expect
+ * pars to move, and expect any hole whose idea is a *distance* — "further than
+ * one swing", "two drives and a putt" — to need re-cutting to match.
+ *
+ * 0.7 is the floor the current courses stand on: below it the bot can no longer
+ * finish The Beach or The Squeeze at all, because both are sized so a ball that
+ * runs much further than this can't be stopped anywhere useful.
+ *
+ * Applies to rolling resistance only. Gravity is not in here: a lighter gravity
+ * would change how an arc *flies*, which is a different complaint.
+ */
+export const GLIDE = 0.75;
+
+/**
+ * An authored surface deceleration in world units/sec², as the engine gets it.
+ * The number in `MATERIALS` stays the one the courses were laid out against;
+ * the two global knobs are applied here rather than smeared through the table.
+ */
+export function decel(authored: number): number {
+  return authored * ACCEL_SCALE * GLIDE;
+}
+
+/**
  * Physics ticks per second, scaled with TEMPO so a step is always the same
  * *distance*. The ball is a 3-unit circle travelling up to `MAX_POWER`, and at
  * 60Hz a 540-unit/sec ball moves 9 units per step against 8-unit-thick top-down

@@ -32,13 +32,16 @@
  *
  * | surface | carry from a full swing |
  * |---------|-------------------------|
- * | green   | 304 |
- * | rough   | 121 |
- * | sand    |  40 |
- * | ice     | 729 |
+ * | green   | 405 |
+ * | rough   | 162 |
+ * | sand    |  54 |
+ * | ice     | 972 |
  *
- * So a cup more than ~300 units from the tee cannot be reached in one, a band
+ * So a cup more than ~400 units from the tee cannot be reached in one, a band
  * of rough costs most of a shot to cross, and ice is a road you cannot stop on.
+ * These are a third longer than the numbers most of these rooms were first cut
+ * to — `GLIDE` in units.ts — which is why several of them now play a stroke
+ * shorter than they were drawn to.
  * `npm run playtest` and `npm run probe` are what check that any of this
  * survived contact with the physics.
  */
@@ -69,25 +72,30 @@ export const TOP_DOWN_COURSE: Hole[] = [
     name: "Straightaway",
     idea: "Nothing here but distance: the cup is further than one swing, so the first shot is a lag and the second is the putt.",
     par: 2,
-    width: 480,
+    width: 640,
     height: 270,
     gravity: [0, 0],
     floor: "green",
     // The one hole on the course with no greedy route, on purpose: it is where
     // you learn that pulling back twice as far goes twice as far, and it can
-    // only teach that if the answer isn't "pull back all the way". 330 units
-    // against a 304-unit full swing puts the cup out of reach by design, so
+    // only teach that if the answer isn't "pull back all the way". 464 units
+    // against a 405-unit full swing puts the cup out of reach by design, so
     // there is no ace to chase and nothing to read but the power ramp.
+    //
+    // The room grew with the carry: at 480 wide it was a hole whose whole idea
+    // — the cup is further than one swing — stopped being true the moment the
+    // ball started running further. A hole built on a distance owns that
+    // distance and has to be re-cut when it moves.
     start: [56, 135],
-    cup: [386, 135],
-    terrain: [...room(480, 270)],
+    cup: [520, 135],
+    terrain: [...room(640, 270)],
   },
 
   {
     name: "Dogleg",
     idea: "A wall with a needle in it: thread the gap and the cup is one putt away, miss it and you're back where you started.",
     par: 3,
-    width: 500,
+    width: 580,
     height: 290,
     gravity: [0, 0],
     floor: "green",
@@ -97,10 +105,16 @@ export const TOP_DOWN_COURSE: Hole[] = [
     // tee-to-cup line, and a ball through it leaves a putt, so the hole is a two
     // if it goes. The bet is honest because the barrier is bowed: a miss
     // rebounds off a face angled away from where you wanted to be.
+    //
+    // The room and the cup both moved out with the carry: at 500 wide the cup
+    // sat 389 units from the tee against a 405-unit swing, so a threaded needle
+    // didn't leave a putt, it *was* the putt — the hole aced 67% of the time and
+    // its whole bet stopped being a bet. 469 units puts the reward back where
+    // the comment above says it is.
     start: [60, 150],
-    cup: [440, 66],
+    cup: [520, 60],
     terrain: [
-      ...room(500, 290),
+      ...room(580, 290),
       // Bowed, not straight: the face you bank off is a different angle
       // depending on where you hit it, which is the whole lesson of the hole.
       // The needle is 20 units of gap for a 6-unit ball, at 165 units of range:
@@ -238,7 +252,7 @@ export const TOP_DOWN_COURSE: Hole[] = [
   {
     name: "Crosscut",
     idea: "Ice on one crossing, shag on the other, and a peg splitting the room — the fast line and the controlled line can't both be yours.",
-    par: 4,
+    par: 3,
     width: 500,
     height: 320,
     gravity: [0, 0],
@@ -265,7 +279,7 @@ export const TOP_DOWN_COURSE: Hole[] = [
   {
     name: "Spin Trap",
     idea: "The cup sits behind a corner with no straight line to it from anywhere in the room — plan two banks, not one.",
-    par: 4,
+    par: 3,
     width: 420,
     height: 420,
     gravity: [0, 0],

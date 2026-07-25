@@ -52,8 +52,10 @@ export interface BestRun {
  *     every static body's restitution and friction, so no wall in the game had
  *     ever bounced and every fairway gripped at maximum; and the whole game
  *     stepped up a third in tempo on top of that.
+ * v10: GLIDE — every surface's rolling resistance cut by a quarter, so every
+ *     shot in the game runs a third further, and two rooms re-cut to match.
  */
-const BEST_PREFIX = "megagolf:best:v9:";
+const BEST_PREFIX = "megagolf:best:v10:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {

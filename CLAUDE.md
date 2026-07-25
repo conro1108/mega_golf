@@ -90,6 +90,13 @@ stays exactly where it was and only the clock changes. "Too slow" is a tempo
 change and moves no par; "goes too far" is a materials change and moves all of
 them. Don't fix one with the other.
 
+**`GLIDE`, next to it, is the other one** — how much of its authored rolling
+resistance a surface actually gets, and therefore every distance in the game.
+It is not free the way TEMPO is: any hole whose idea *is* a distance ("further
+than one swing", "two drives and a putt", a needle that leaves a putt) has to be
+re-cut when it moves, and pars move with it. 0.7 is the floor the current
+courses stand on — below it the bot cannot finish The Beach or The Squeeze.
+
 ## Playtesting
 
 `src/playtest/bot.ts` is a search-based player that **misses like a person**:
