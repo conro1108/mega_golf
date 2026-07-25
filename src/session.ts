@@ -19,7 +19,7 @@ import {
   strike,
   type Game,
 } from "./engine/game";
-import type { Hole, MaterialId, Shot } from "./engine/world";
+import { isTopDown, type Hole, type MaterialId, type Shot } from "./engine/world";
 import { draw, drawAim, SINK_FRAMES } from "./render/draw";
 import { VIEW, cameraAxis, fitCanvas } from "./render/view";
 import { drawMinimap, minimapHitTest, overviewZoom } from "./render/minimap";
@@ -52,6 +52,10 @@ export class PlaySession {
   private camY = 0;
   private zoom = 1;
   private overview = false;
+  // Top-down holes are read as a room, not chased into with a follow camera:
+  // the whole floor is on screen for the entire hole, permanently in the
+  // "overview" the side course only opens on a tap of the minimap.
+  private topDown = false;
 
   private dragging = false;
   private dragStart = { x: 0, y: 0 };
@@ -109,8 +113,9 @@ export class PlaySession {
     this.shots = [];
     this.holedFrames = 0;
     this.reported = false;
-    this.overview = false;
-    this.zoom = 1;
+    this.topDown = isTopDown(hole);
+    this.overview = this.topDown;
+    this.zoom = this.topDown ? overviewZoom(hole) : 1;
     this.dragging = false;
     this.aimPower = 0;
     this.updateCamera(true);
@@ -179,15 +184,19 @@ export class PlaySession {
     const px = (e.clientX - rect.left) / this.scale;
     const py = (e.clientY - rect.top) / this.scale;
 
-    // While the overview is open the whole surface is a "close" button —
-    // there's nothing to aim at from out here.
-    if (this.overview) {
-      this.overview = false;
-      return;
-    }
-    if (minimapHitTest(this.game.hole, px, py)) {
-      this.overview = true;
-      return;
+    // Top-down never leaves its full-hole view, so a tap there is always an
+    // aim — there's no minimap to open and no overview to close.
+    if (!this.topDown) {
+      // While the overview is open the whole surface is a "close" button —
+      // there's nothing to aim at from out here.
+      if (this.overview) {
+        this.overview = false;
+        return;
+      }
+      if (minimapHitTest(this.game.hole, px, py)) {
+        this.overview = true;
+        return;
+      }
     }
     if (this.game.state !== "resting") return;
     this.dragging = true;
@@ -221,8 +230,9 @@ export class PlaySession {
     this.publish();
   };
 
-  /** Keyboard shortcuts the shell forwards while a hole is open. */
+  /** Keyboard shortcuts the shell forwards while a hole is open. Top-down has no toggle to flip. */
   toggleOverview(): void {
+    if (this.topDown) return;
     this.overview = !this.overview;
   }
 
@@ -242,7 +252,7 @@ export class PlaySession {
 
     this.advanceGhost();
 
-    const tz = this.overview ? overviewZoom(game.hole) : 1;
+    const tz = this.topDown || this.overview ? overviewZoom(game.hole) : 1;
     this.zoom += (tz - this.zoom) * 0.2;
     if (Math.abs(tz - this.zoom) < 0.002) this.zoom = tz;
     this.updateCamera(false);
@@ -277,6 +287,7 @@ export class PlaySession {
         this.zoom,
       );
     }
-    drawMinimap(this.ctx, game, this.camX, this.camY, this.zoom, this.overview);
+    // No corner map on a hole that's already shown whole.
+    if (!this.topDown) drawMinimap(this.ctx, game, this.camX, this.camY, this.zoom, this.overview);
   };
 }
