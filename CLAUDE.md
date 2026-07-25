@@ -12,6 +12,11 @@ surface is a canvas driven by plain TypeScript. Tests are Vitest, colocated as
 
 `npm run dev` / `npm test` / `npm run build`.
 
+`npm run playtest` plays every hole with a search bot that has human-shaped
+hands and prints the score distributions; `npm run probe -- <hole>` reports how
+often a hole's best one-shot line actually drops. Balance changes are made
+against those numbers, not by eye — see "Playtesting" below.
+
 ## Layout
 
 - `src/engine/world.ts` — what a hole is made of. `MATERIALS` are Matter body
@@ -24,6 +29,8 @@ surface is a canvas driven by plain TypeScript. Tests are Vitest, colocated as
   minigolf, hung off Matter's own event stream.
 - `src/session.ts` — canvas, camera, pointer input, frame loop.
 - `src/ui/` — React shell. `src/render/` — canvas drawing.
+- `src/playtest/` — the headless player. Not shipped; it is how the course is
+  balanced and the only thing that checks a hole is finishable.
 
 ## Matter.js — the things that bite
 
@@ -46,12 +53,46 @@ restitution and static friction. The ball is deliberately built neutral
 everything. Don't give the ball material properties.
 
 **A Matter circle has no rolling resistance** and will roll forever on a flat
-plane. `Material.rollingFriction` — applied as the ball's `frictionAir` from
-whatever is under it — is the only reason the ball ever stops.
+plane. `Material.rollingDecel` is the only reason the ball ever stops, and it is
+a **constant deceleration** applied as a force in `beforeUpdate` — not Matter's
+`frictionAir`, which is exponential damping. That distinction is the feel of the
+whole game: exponential damping takes the most speed out of the ball when it is
+fastest and then lets it creep, which reads as pushing it through mud and makes
+the cup catchable from a huge spread of powers. Carry is `v²/2a`, which is why
+the drag-to-power curve (`powerForDrag`) is a square root — the two compose so
+that pulling back twice as far goes twice as far. `frictionAir` is now air drag
+and nothing else.
 
 **There is no CCD.** The 120Hz tick in `units.ts` is what stops a 3-unit ball
 at 540 units/sec tunnelling through an 8-unit wall. Lowering it will silently
 break the top-down course.
+
+## Playtesting
+
+`src/playtest/bot.ts` is a search-based player that **misses like a person**:
+every shot it commits to is jittered by `HUMAN` before it reaches the engine. A
+course balanced against perfect inputs is a course with exactly one viable line
+through it, so noise is the point, not a garnish. Two personalities — `bold`
+takes the line that would be best with perfect hands, `careful` re-scores its
+shortlist under noise and takes the best average — and a hole where both play
+the same shots every time is a hole with no decision in it.
+
+The bot ranks positions by distance to the cup **through open space**
+(`nav.ts`), not straight-line. With straight-line it walls itself into a corner
+on any hole whose cup sits behind something and never comes out.
+
+Two design rules that came out of the numbers and are easy to break again:
+
+- **A hole is a target, not a hole, when its cup is inside one carry on a
+  straight line with a wall behind it.** Rails are `board`, not `rubber`, for
+  exactly this: at 0.9 restitution the wall behind every cup was a backboard, so
+  overshooting was free.
+- **Never put a greedy line's power at the top of the ramp.** A drag pulled to
+  the stop has no overshoot error left in it — the cap clips half the noise
+  away — so a full-power ace is a far easier ace than its window suggests.
+
+Par is set from what the careful bot actually scores, rounded, rather than
+guessed; the two finales are floored at par 8 per DESIGN.md.
 
 ## Ghost putts
 

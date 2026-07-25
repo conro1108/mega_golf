@@ -52,18 +52,48 @@ export function maxPowerForLie(material: MaterialId | undefined): number {
   return material === "sand" ? MAX_POWER * SAND_POWER_SCALE : MAX_POWER;
 }
 
-/** Air drag on a ball that is touching nothing, so an arc stays near-ballistic. */
+/**
+ * Launch speed for a drag of `frac` of the maximum pull-back.
+ *
+ * Square root, so that **drag length is distance**. How far a shot goes is
+ * quadratic in launch speed in both perspectives — rolling resistance is a
+ * constant deceleration, giving v²/2a, and a ballistic arc's range is
+ * v²sin(2θ)/g — so a square-root power curve composes with that into a straight
+ * line: pull back half as far, go half as far. A linear curve instead crams the
+ * whole short game into the first few pixels of the drag and makes the last few
+ * worth 40% of the hole, which is what picking a power has to stop feeling like.
+ */
+export function powerForDrag(frac: number, maxPower: number): number {
+  return Math.sqrt(Math.min(Math.max(frac, 0), 1)) * maxPower;
+}
+
+/**
+ * Air drag on a ball that is touching nothing, so an arc stays near-ballistic.
+ * The one place exponential damping is still the right model: air resistance
+ * really does scale with speed, and a flying ball is not trying to stop.
+ */
 const AIR_DRAG = lieDrag(0.06);
 
-/** Only a slow-enough ball is captured by the cup; a fast one is meant to lip out. */
-const CAPTURE_SPEED = 150;
+/**
+ * Only a slow-enough ball is captured by the cup; a fast one is meant to lip
+ * out. Under a constant rolling deceleration this is really a *distance*
+ * setting: 110 units/sec is 13 units of roll left on green, so the ball has to
+ * be arriving at the end of its travel, not merely passing through. Raise it
+ * and the cup becomes a basket you can throw at from any power that gets there.
+ */
+const CAPTURE_SPEED = 110;
 /** Pull toward cup centre, in units/sec², applied while inside the cup sensor. */
 const CAPTURE_ACCEL = 900;
 
 /** Below this speed, and in contact, the ball is a candidate for settling. */
 const REST_SPEED = 7;
-/** Consecutive resting steps required before the ball is declared settled. */
-const REST_STEPS = 14;
+/**
+ * Consecutive resting steps required before the ball is declared settled.
+ * Short, because rolling resistance is a constant deceleration: a ball under
+ * REST_SPEED is two ticks from a dead stop, so a longer wait is just a pause
+ * with a motionless ball in it.
+ */
+const REST_STEPS = 6;
 /** Hard cap so a pathological shot can't spin forever in a test. */
 const MAX_STEPS = STEP_HZ * 45;
 
@@ -72,7 +102,13 @@ export type BallState = "moving" | "resting" | "holed";
 export interface Game {
   hole: Hole;
   engine: Matter.Engine;
-  runner: Matter.Runner;
+  /**
+   * Only set once the hole is being stepped in real time. Matter's Runner is
+   * built on `requestAnimationFrame`, and creating one up front would mean
+   * every headless user — tests, the playtest bot — carrying a browser-only
+   * object it never starts and can't stop.
+   */
+  runner: Matter.Runner | null;
   ball: Matter.Body;
   state: BallState;
   /** Steps elapsed since the shot was struck; drives f(hole_time) elements. */
@@ -107,7 +143,7 @@ export function createGame(hole: Hole): Game {
     hole,
     engine,
     ball,
-    runner: Runner.create({ delta: STEP_MS }),
+    runner: null,
     state: "resting",
     steps: 0,
     strokes: 0,
@@ -131,19 +167,20 @@ export function createGame(hole: Hole): Game {
 
 /** Free the engine's bodies and stop its runner. Call before dropping a Game. */
 export function destroyGame(game: Game): void {
-  Runner.stop(game.runner);
+  pauseGame(game);
   Composite.clear(game.engine.world, false);
   Engine.clear(game.engine);
 }
 
 /** Start stepping this hole in real time. */
 export function runGame(game: Game): void {
+  game.runner ??= Runner.create({ delta: STEP_MS });
   Runner.run(game.runner, game.engine);
 }
 
 /** Stop stepping — leaving the title screen, or unloading the hole. */
 export function pauseGame(game: Game): void {
-  Runner.stop(game.runner);
+  if (game.runner) Runner.stop(game.runner);
 }
 
 /** Strike the ball. No-op unless it is at rest. */
@@ -190,10 +227,23 @@ function applyForces(game: Game): void {
     game.groundMaterial = floor;
   }
 
-  ball.frictionAir =
-    game.contact && game.groundMaterial !== undefined
-      ? lieDrag(MATERIALS[game.groundMaterial].rollingFriction)
-      : AIR_DRAG;
+  // Rolling resistance is a constant deceleration opposing travel, not damping
+  // proportional to speed — see `Material.rollingDecel` for why the difference
+  // is the entire feel of a putt. Matter has no such force, so it is applied
+  // here; `frictionAir` is left to the air alone.
+  const rolling = game.contact ? game.groundMaterial : undefined;
+  ball.frictionAir = rolling === undefined ? AIR_DRAG : 0;
+  if (rolling !== undefined) {
+    const speed = speedOf(ball.velocity);
+    const v = Vector.magnitude(ball.velocity);
+    if (v > 0) {
+      // Capped at the deceleration that lands exactly on zero this tick, so a
+      // near-stopped ball settles instead of being shoved into reverse.
+      const a = Math.min(MATERIALS[rolling].rollingDecel, speed * STEP_HZ);
+      const f = ball.mass * a * GRAVITY_SCALE;
+      Body.applyForce(ball, ball.position, Vector.mult(ball.velocity, -f / v));
+    }
+  }
 
   // Magnetic capture: once a slow-enough ball is over the cup, pull it toward
   // centre so it visibly rolls in and disappears there over a handful of steps,

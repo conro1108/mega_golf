@@ -110,12 +110,27 @@ simulations there are two sets of physics to tune and two sets of bugs.
 ## Physics
 
 - **Matter.js**, used natively, at a fixed 120Hz tick. 2D rigid ball vs. static
-  terrain: gravity (per-hole, see above), restitution, rolling friction. Hole
+  terrain: gravity (per-hole, see above), restitution, rolling resistance. Hole
   polygons *are* the collision geometry — there is no separate collision layer
   to keep in sync.
-- Surfaces as materials: green (normal), sand (kills momentum), ice (no
-  friction), rubber (bouncy), water/void (stroke penalty + reset to last
-  rest position).
+- **Rolling resistance is a constant deceleration, not damping.** This is a feel
+  decision, not an implementation detail. Exponential damping — the obvious
+  thing, and what this was at first — sheds the most speed while the ball is
+  fastest and then lets it crawl the last third of its travel. Playtesting
+  called that "pushing the ball through mud", and it had a second effect nobody
+  had connected to it: a ball creeping for eighty units before it stopped could
+  be dropped in the cup from an enormous range of powers, so holes played like
+  free throws. A constant deceleration holds the ball's speed and then stops it.
+  A putt now has a *distance* rather than a long tail.
+- Carry goes as `v²/2a`, so **drag length maps onto distance**: the power curve
+  is a square root, and pulling back twice as far goes twice as far, in both
+  perspectives. That is the one thing the input has to communicate, because
+  choosing a power is half the game.
+- Surfaces as materials: green (normal), rough (shag — about a third of green's
+  carry, the middle ground that makes a *cost* rather than a *wall* authorable),
+  sand (kills momentum), ice (no friction), board (the rails: banks but does not
+  fling), rubber (bumpers, placed deliberately), water/void (stroke penalty +
+  reset to last rest position).
 - A few dynamic elements for late holes: moving platforms, fans, one-way
   gates. Drive each from `game.steps` (position = f(hole_time)) rather than
   wall-clock, so they behave the same in a headless test as on screen.
@@ -128,8 +143,35 @@ simulations there are two sets of physics to tune and two sets of bugs.
   itself within it.
 - Every hole has a safe route (par via boring shots) and a greedy route
   (birdie/ace line with real miss punishment). The tension between them is
-  the whole design.
-- Par 3–5 per hole. If testing says par 6+, the hole is two holes.
+  the whole design. In practice this needs a **gate** — a needle gap, a
+  causeway through water, an express lane of ice — that the greedy route goes
+  through and the safe route goes around, plus a punishment sitting next to the
+  gate. Without a gate a hole has one line through it and every player plays it
+  identically, which is what the first pass at the top-down course turned out to
+  be. One hole per course is allowed to break this: the opener has no greedy
+  route on purpose, so it can teach the power ramp.
+- Par 2–5 per hole. If testing says par 6+, the hole is two holes.
+- **An ace should be a reward, not a default.** A hole whose best one-shot line
+  drops more than about a third of the time isn't asking for a route, it's
+  asking for a throw. Two traps make this happen by accident: a bouncy wall
+  behind the cup (which returns every overshoot), and a greedy line that wants
+  maximum power (a drag pulled to the stop has no overshoot error in it at all,
+  so the shot is far more reliable than its window suggests).
+
+## Balancing
+
+Holes are balanced against a **headless player with human hands** (`npm run
+playtest`), not by eye and not against perfect inputs. Perfect inputs are the
+trap: tune a course against them and you get one narrow clean path through every
+hole, which is precisely the thing that isn't fun. So the bot's shots are
+jittered before they reach the engine, and every hole is read as a distribution
+— median, spread, ace rate, and how much worse the reckless player does than the
+careful one.
+
+Par comes out of that distribution rather than out of intuition. It is set from
+what a careful player actually scores, which also means par gets *re-derived*
+whenever the physics move; the first pass after the rolling-resistance change
+had par-4 holes playing as 1.4.
 
 ## The "mega" hook
 

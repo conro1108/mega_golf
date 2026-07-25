@@ -60,6 +60,9 @@ export function speedOf(velocity: { x: number; y: number }): number {
 /**
  * A per-second damping rate as Matter's `frictionAir`: the fraction of
  * velocity lost per 1/60s. See BASE_HZ for why that isn't STEP_HZ.
+ *
+ * Air drag only. Rolling resistance is a constant deceleration rather than
+ * damping, so it is a force `game.ts` applies itself — see `Material.rollingDecel`.
  */
 export function lieDrag(ratePerSecond: number): number {
   return ratePerSecond / BASE_HZ;

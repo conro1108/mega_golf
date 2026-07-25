@@ -14,6 +14,7 @@ import {
   destroyGame,
   maxPowerForLie,
   pauseGame,
+  powerForDrag,
   runGame,
   strike,
   type Game,
@@ -206,11 +207,7 @@ export class PlaySession {
       return;
     }
     this.aimAngle = Math.atan2(dy, dx);
-    // A curved map from drag length to power spreads more of the drag's usable
-    // range across gentle putts; a linear one compresses every short-game shot
-    // into the first few pixels.
-    const frac = Math.min(len, MAX_DRAG) / MAX_DRAG;
-    this.aimPower = Math.pow(frac, 0.65) * this.currentMaxPower();
+    this.aimPower = powerForDrag(len / MAX_DRAG, this.currentMaxPower());
   };
 
   private onRelease = (): void => {

@@ -58,7 +58,14 @@ export const SIDE_COURSE: Hole[] = [
   (() => {
     // Tee rise, a shallow dell, pocket on a plateau: the first arc, nothing else.
     const L: Pt[] = [[0, 210], [60, 204], [130, 212], [200, 226], [260, 222], [312, 196]];
-    const P = pocket(360, 196, 270, { mouth: 52, lip: 11, depth: 18, half: 48 });
+    // A 38-unit mouth, not 52. Pushing the pocket further out was the wrong
+    // lever and made the hole *easier*: the ace moved to the very top of the
+    // power ramp, and a shot played at maximum power has no overshoot error at
+    // all — the drag stops at the limit, so half the noise is simply clipped
+    // away. A greedy line's power wants to sit in the middle of the ramp, where
+    // being wrong is possible in both directions. Mouth width is the honest
+    // lever for how big a target the pocket is.
+    const P = pocket(360, 196, 270, { mouth: 38, lip: 11, depth: 18, half: 48 });
     const R: Pt[] = [[408, 196], [444, 202], [480, 208]];
     return {
       name: "Warm Up",
@@ -134,7 +141,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "Cold Open",
       idea: "A downhill ice shelf you can't stop on — land soft at the top, or skid off into the sand.",
-      par: 4,
+      par: 3,
       width: 620,
       height: 270,
       start: [56, restY(L, 56)],
@@ -237,22 +244,29 @@ export const SIDE_COURSE: Hole[] = [
     // overdriven ball dies close instead of rattling around.
     const T: Pt[] = [
       [0, 212], [70, 208], [140, 214], [220, 210], [300, 216], [380, 212],
-      [460, 216], [520, 212], [560, 214],
+      [460, 216], [540, 210], [620, 216], [700, 212],
     ];
     const surf = smooth(T);
     return {
       name: "The Squeeze",
       idea: "The one hole that punishes lofting it: a ceiling too low to arc under, so drive it flat and let it roll in.",
-      par: 4,
-      width: 560,
+      par: 2,
+      // Long on purpose. A flat drive only rolls about 300 units, so a cup 620
+      // away is two drives and a putt — which is what makes this a par 4. It
+      // used to be 560 wide with the cup at 500, and a single hard drive got
+      // there half the time, so the hole with the most specific idea on the
+      // course was also the one you never had to think on.
+      width: 720,
       height: 270,
       start: [40, restY(T, 40)],
-      cup: [500, restY(T, 500)],
+      cup: [620, restY(T, 620)],
       terrain: [
         ridge("green", T, 270),
-        patch("sand", surf, 516, 548, 232),
-        { material: "rubber", points: [[160, 130], [430, 130], [430, 150], [160, 150]] },
-        ...sides(560, 270),
+        // A sand backstop past the cup, so an overdriven ball dies close
+        // instead of rattling around.
+        patch("sand", surf, 640, 690, 236),
+        { material: "rubber", points: [[160, 130], [560, 130], [560, 150], [160, 150]] },
+        ...sides(720, 270),
       ],
     } satisfies Hole;
   })(),
@@ -260,29 +274,45 @@ export const SIDE_COURSE: Hole[] = [
   (() => {
     // A diving board, a long fall, and three bumpers that are the only thing
     // that moves you sideways on the way down to the pocket in the sand.
-    const L: Pt[] = [[8, 642], [80, 650], [140, 656], [176, 650]];
-    const P = pocket(220, 650, 700, { mouth: 46, lip: 13, depth: 22, half: 44, material: "sand" });
-    const R: Pt[] = [[264, 650], [292, 644]];
-    const ground = fairway(700, L, P, R);
-    // The whole floor is sand, not green: a missed dive lands soft and the next
-    // attempt is a short lob, not a ping back up the shaft.
-    for (const t of ground) (t as { material: string }).material = "sand";
+    const L: Pt[] = [[8, 702], [90, 712], [150, 716], [170, 710]];
+    // A 30-unit mouth, not 46. The fall is long enough that a ball arrives
+    // almost vertically, so mouth width *is* the difficulty: at 46 a gentle
+    // nudge off the board dropped straight in, and the bumpers the hole is
+    // named for were scenery.
+        // A 26-unit mouth, not 46. After a fall this long the ball arrives almost
+    // straight down whatever it did on the way, so lip height does nothing here
+    // and mouth width is the only real measure of how big the target is. The
+    // pocket also sits only 160 units across the shaft, which keeps the launch
+    // that reaches it in the middle of the power ramp: an ace that needs full
+    // power is an easy ace, because a drag pulled to the stop has no overshoot
+    // error left in it.
+    const P = pocket(210, 710, 760, { mouth: 26, lip: 13, depth: 22, half: 40, material: "sand" });
+    const R: Pt[] = [[250, 710], [286, 704]];
+    const ground = fairway(760, L, P, R);
+    // The whole floor is shag, not green: a missed dive lands soft and the next
+    // attempt is a short lob, not a ping back up the shaft. Sand was too much —
+    // a 40-unit escape in a 330-unit room turned one bad drop into five shots
+    // of crawling, so a miss was a disaster rather than a setback.
+    for (const t of ground) (t as { material: string }).material = "rough";
     return {
       name: "High Dive",
       idea: "Steer a long fall: the bumpers on the way down are the only thing that moves you sideways into the pocket.",
-      par: 4,
-      width: 300,
-      height: 700,
+      par: 3,
+      width: 330,
+      height: 760,
       start: [50, 37],
       cup: P.cup,
       terrain: [
         // The diving board itself.
         platform(8, 100, 40, 52, "green"),
-        { material: "rubber", points: [[0, 0], [8, 0], [8, 700], [0, 700]] },
-        { material: "rubber", points: [[292, 0], [300, 0], [300, 700], [292, 700]] },
+        // The shaft walls are rails; the three bumpers are the hole. A fourth
+        // bumper just above the pocket read as a funnel and holed the ball for
+        // you, which is the opposite of steering your own fall.
+        { material: "board", points: [[0, 0], [8, 0], [8, 760], [0, 760]] },
+        { material: "board", points: [[322, 0], [330, 0], [330, 760], [322, 760]] },
         { material: "rubber", points: [[8, 200], [48, 200], [48, 220], [8, 220]] },
-        { material: "rubber", points: [[252, 350], [292, 350], [292, 370], [252, 370]] },
-        { material: "rubber", points: [[8, 500], [48, 500], [48, 520], [8, 520]] },
+        { material: "rubber", points: [[282, 350], [322, 350], [322, 370], [282, 370]] },
+        { material: "rubber", points: [[8, 520], [48, 520], [48, 540], [8, 540]] },
         ...ground,
       ],
     } satisfies Hole;
@@ -312,7 +342,7 @@ export const SIDE_COURSE: Hole[] = [
     return {
       name: "The Long Way Down",
       idea: "The finale: a long run of launches across every surface on the course, with two pockets partway that bank your progress.",
-      par: 9,
+      par: 8,
       width: 1800,
       height: 420,
       start: [64, restY(R1, 64)],

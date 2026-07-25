@@ -45,8 +45,11 @@ export interface BestRun {
  *     ball, and the two water holes' landings reshaped from domes to dishes.
  * v7: the hand-written solver replaced wholesale by Matter.js — new collision
  *     response, new friction model, new everything.
+ * v8: rolling resistance became a constant deceleration instead of exponential
+ *     damping, and drag maps onto distance rather than onto speed. Every shot
+ *     of a given power now finishes somewhere else.
  */
-const BEST_PREFIX = "megagolf:best:v7:";
+const BEST_PREFIX = "megagolf:best:v8:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {

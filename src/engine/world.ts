@@ -7,7 +7,7 @@
  * Matter.js bodies.
  */
 
-export type MaterialId = "green" | "sand" | "ice" | "rubber";
+export type MaterialId = "green" | "rough" | "sand" | "ice" | "board" | "rubber";
 
 /**
  * A surface, in Matter.js's own terms — these are body options, passed
@@ -30,36 +30,65 @@ export interface Material {
   /** Matter `frictionStatic`, as a multiple of `friction`. Holds a ball on a slope. */
   frictionStatic: number;
   /**
-   * Velocity damping applied to the *ball* while this material is under it,
-   * as a per-second rate. `lieDrag` converts it to Matter's `frictionAir`.
+   * Rolling resistance, as a **constant deceleration in world units/sec²**
+   * applied to the ball while this material is under it.
    *
-   * This is the whole reason the ball ever stops. In side-view it reads as
-   * rolling resistance (applied only while in contact — an airborne ball gets
-   * `AIR_DRAG` instead, so an arc stays near-ballistic and holes keep their
-   * carry). In top-down it is the floor, applied every step because the ball
-   * is always on one. One mechanism, both perspectives.
+   * This is the whole reason the ball ever stops. In side-view it applies only
+   * while in contact — an airborne ball gets `AIR_DRAG` instead, so an arc
+   * stays near-ballistic and holes keep their carry. In top-down it is the
+   * floor, applied every step because the ball is always on one. One mechanism,
+   * both perspectives.
    *
-   * Sized directly: an exponential decay at rate r stops a launch of speed v
-   * after v/r units, so green's 1.75 gives a ~308-unit top-down carry from
-   * MAX_POWER.
+   * **Constant, not proportional to speed**, and that is the whole feel of the
+   * game. Exponential damping (Matter's `frictionAir`, which this used to be)
+   * takes the most speed out of the ball exactly when it is fastest and then
+   * lets it creep for the last third of the shot — which reads as pushing the
+   * ball through mud, and makes the cup a target you can hit from a huge range
+   * of powers because the ball is crawling for eighty units before it stops.
+   * A constant deceleration holds the ball's speed and then stops it, so a
+   * putt has a *distance* rather than a long tail.
+   *
+   * Two consequences worth knowing before touching a number here:
+   *
+   * - Carry is `v² / 2a`, so a launch of MAX_POWER on green travels ~304 units.
+   *   Every hole is sized against that.
+   * - Distance is quadratic in launch speed, which is why the drag-to-power
+   *   curve in `session.ts` is a square root: the two compose to "pull back
+   *   twice as far, go twice as far".
    */
-  rollingFriction: number;
+  rollingDecel: number;
 }
 
 export const MATERIALS: Record<MaterialId, Material> = {
   // Green is the reference surface: enough bite to hold a settled ball on a
   // real slope (`frictionStatic`), a modest bounce so a landing feels alive
-  // without skittering, and the rolling rate that sizes every hole's carry.
-  green: { restitution: 0.3, friction: 0.08, frictionStatic: 0.6, rollingFriction: 1.75 },
+  // without skittering, and the deceleration that sizes every hole's carry —
+  // 480 puts a full launch 304 units away.
+  green: { restitution: 0.3, friction: 0.08, frictionStatic: 0.6, rollingDecel: 480 },
+  // Rough is the middle of the range green and sand leave empty, and it is a
+  // hole-design tool rather than a hazard: ~120 units of carry, so crossing a
+  // band of it costs you most of a shot without ending the shot. Sand became
+  // near-impassable when rolling resistance stopped being proportional to
+  // speed, which left nothing between "fine" and "dead".
+  rough: { restitution: 0.12, friction: 0.3, frictionStatic: 0.9, rollingDecel: 1200 },
   // Sand takes the ball's energy rather than returning any of it: a shot that
   // arrives in a bunker should stop where it pitches, not skip or trickle on.
   // It grips hardest of anything — a plugged lie stays put on a real slope.
-  sand: { restitution: 0.02, friction: 0.6, frictionStatic: 1.4, rollingFriction: 13.5 },
+  sand: { restitution: 0.02, friction: 0.6, frictionStatic: 1.4, rollingDecel: 3600 },
   // Ice keeps ~2.4x a green carry, and has almost no static grip either: an
   // ice shelf sheds anything but a flat lie.
-  ice: { restitution: 0.3, friction: 0.002, frictionStatic: 0.05, rollingFriction: 0.72 },
-  // Bumpers return the ball's line instead of grabbing it.
-  rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingFriction: 2.0 },
+  ice: { restitution: 0.3, friction: 0.002, frictionStatic: 0.05, rollingDecel: 200 },
+  // The rail a top-down room is boxed in by. It banks — that is the whole
+  // top-down game — but it is not a trampoline. Distance left after a bounce
+  // goes as the square of what the rail returns, so 0.7 costs a bank about half
+  // its remaining travel: enough that driving into the wall behind the cup is a
+  // mistake rather than a free second attempt, and not so much that playing
+  // angles off the rails stops being worth doing. Rooms boxed in bouncy rubber
+  // made every overshoot free and turned every hole into a backboard.
+  board: { restitution: 0.7, friction: 0.15, frictionStatic: 0.5, rollingDecel: 600 },
+  // Bumpers, placed deliberately: these return the ball's line instead of
+  // grabbing it, and are meant to read as special against the rails.
+  rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingDecel: 540 },
 };
 
 export interface Terrain {

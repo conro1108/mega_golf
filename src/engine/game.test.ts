@@ -18,6 +18,7 @@ import {
   stepGame,
   strike,
   maxPowerForLie,
+  powerForDrag,
   MAX_POWER,
   SAND_POWER_SCALE,
 } from "./game";
@@ -94,12 +95,65 @@ describe("materials", () => {
     expect(sand).toBeGreaterThan(10);
   });
 
-  it("gives green roughly the carry its rolling friction predicts", () => {
-    // An exponential decay at rate r stops a launch of speed v after v/r; the
-    // top-down holes are sized against that number, so drift here silently
-    // re-tunes every one of them.
+  it("gives green roughly the carry its rolling resistance predicts", () => {
+    // A constant deceleration a stops a launch of speed v after v²/2a — 304
+    // units for green. Every top-down hole is sized against that number, so
+    // drift here silently re-tunes all of them.
     expect(carry("green")).toBeGreaterThan(240);
     expect(carry("green")).toBeLessThan(340);
+  });
+
+  /**
+   * The character of the roll, not just its length.
+   *
+   * Rolling resistance used to be exponential damping, which takes the most
+   * speed out of the ball when it is fastest and then lets it creep — the ball
+   * spent the last third of its travel crawling, which read as pushing it
+   * through mud and made the cup catchable from a huge spread of powers. These
+   * two properties are what "constant deceleration" means in play, and they are
+   * what a return to `frictionAir` would break.
+   */
+  describe("the shape of a roll", () => {
+    /** Where a shot has got to, and how fast, partway through its travel. */
+    function trace(power: number, until: number) {
+      const game = createGame(floorRoom("green"));
+      strike(game, { angle: 0, power });
+      const from = game.ball.position.x;
+      const speeds: number[] = [];
+      while (game.state === "moving") {
+        stepGame(game);
+        if (game.ball.position.x - from >= until) break;
+        speeds.push(speedOf(game.ball.velocity));
+      }
+      return { travelled: game.ball.position.x - from, speeds };
+    }
+
+    it("keeps its speed most of the way, instead of creeping to a halt", () => {
+      // Halfway to where it stops, a ball under constant deceleration is still
+      // doing 1/√2 of its launch speed. Under exponential damping it would be
+      // down to a third, which is where the mud was.
+      const { speeds } = trace(MAX_POWER, 152);
+      expect(speeds[speeds.length - 1]).toBeGreaterThan(MAX_POWER * 0.6);
+    });
+
+    it("travels four times as far for twice the power", () => {
+      // Distance is v²/2a. This is the identity the square-root drag curve is
+      // the inverse of, and the reason pulling back twice as far goes twice as
+      // far on screen.
+      const half = trace(MAX_POWER / 2, Infinity).travelled;
+      const full = trace(MAX_POWER, Infinity).travelled;
+      expect(full / half).toBeGreaterThan(3.6);
+      expect(full / half).toBeLessThan(4.4);
+    });
+
+    it("maps drag length onto distance, near enough to a straight line", () => {
+      const far = trace(powerForDrag(1, MAX_POWER), Infinity).travelled;
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const d = trace(powerForDrag(frac, MAX_POWER), Infinity).travelled;
+        expect(d / far).toBeGreaterThan(frac - 0.08);
+        expect(d / far).toBeLessThan(frac + 0.08);
+      }
+    });
   });
 
   it("caps the swing available from a sand lie", () => {
@@ -133,10 +187,10 @@ describe("coming to rest", () => {
 describe("the cup", () => {
   it("takes a ball that arrives slowly", () => {
     const hole = floorRoom("green");
-    // Green sheds ~1.75 units/sec of speed per unit travelled, so over the 250
-    // units to the cup this arrives at a trickle — which is what should drop.
+    // 500 is worth ~260 units of carry against a cup 250 away, so the ball
+    // arrives with the last of its speed — which is what should drop.
     const game = createGame({ ...hole, cup: [300, 2000] });
-    const r = simulateShot(game, { angle: 0, power: 470 });
+    const r = simulateShot(game, { angle: 0, power: 500 });
     expect(r.state).toBe("holed");
   });
 
@@ -159,7 +213,7 @@ describe("hazards and bounds", () => {
 
   it("charges a stroke and puts the ball back where it was safe", () => {
     const game = createGame(hazardRoom());
-    const r = simulateShot(game, { angle: 0, power: 300 });
+    const r = simulateShot(game, { angle: 0, power: 450 });
     // One for the shot, one for getting wet.
     expect(r.strokes).toBe(2);
     expect(r.state).toBe("resting");
@@ -173,7 +227,7 @@ describe("hazards and bounds", () => {
       ...base,
       hazards: [{ points: base.hazards![0].points, penalty: 3 }],
     });
-    expect(simulateShot(game, { angle: 0, power: 300 }).strokes).toBe(4);
+    expect(simulateShot(game, { angle: 0, power: 450 }).strokes).toBe(4);
   });
 
   it("treats leaving the world the same way", () => {
@@ -191,7 +245,7 @@ describe("hazards and bounds", () => {
       // Sits before the water; passing through it moves the reset point.
       checkpoints: [{ x: 130, y: 2000, radius: 20 }],
     });
-    const r = simulateShot(game, { angle: 0, power: 300 });
+    const r = simulateShot(game, { angle: 0, power: 450 });
     expect(game.checkpointsHit[0]).toBe(true);
     expect(r.strokes).toBe(2);
     expect(game.ball.position.x).toBeCloseTo(130, 4);
@@ -236,10 +290,11 @@ describe("terrain", () => {
   it("bounces off a wall instead of passing through it", () => {
     const game = createGame({
       ...floorRoom("green"),
-      terrain: [{ material: "rubber", points: [[600, 1800], [640, 1800], [640, 2200], [600, 2200]] }],
+      // Inside green's 304-unit carry, so the ball genuinely arrives at it.
+      terrain: [{ material: "rubber", points: [[250, 1800], [290, 1800], [290, 2200], [250, 2200]] }],
     });
     const r = simulateShot(game, { angle: 0, power: MAX_POWER });
-    expect(r.x).toBeLessThan(600);
+    expect(r.x).toBeLessThan(250);
   });
 
   it("does not let a fast ball tunnel through a thin wall", () => {

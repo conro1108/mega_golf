@@ -21,8 +21,14 @@ export const SINK_FRAMES = 18;
 /** Mid-tone per material — the minimap silhouette and top-down floors. */
 export const FILL: Record<MaterialId, string> = {
   green: "#3f7d46",
+  // Rough reads as the same grass gone shaggy and unwatered, not as a new
+  // substance: a player should recognise it as slow ground at a glance.
+  rough: "#4a6a3a",
   sand: "#d3bc7c",
   ice: "#8fc9dd",
+  // The rails are furniture — neutral and recessive, so the bumpers you were
+  // meant to notice are the ones that glow.
+  board: "#6a5a72",
   rubber: "#b8477f",
 };
 
@@ -35,15 +41,19 @@ export const FILL: Record<MaterialId, string> = {
  */
 const BODY: Record<MaterialId, string> = {
   green: "#2f4f36",
+  rough: "#37452b",
   sand: "#b39a62",
   ice: "#4f7d99",
+  board: "#3f3646",
   rubber: "#5d2746",
 };
 
 const TOP: Record<MaterialId, string> = {
   green: "#63b061",
+  rough: "#7d9455",
   sand: "#eeddab",
   ice: "#c2ecf7",
+  board: "#9c8ba6",
   rubber: "#e06fa6",
 };
 
@@ -436,8 +446,10 @@ function drawWater(
 // dusk side view. Same hues, lower volume.
 const FLOOR: Record<MaterialId, string> = {
   green: "#3a6f41",
+  rough: "#425f34",
   sand: "#c3aa6c",
   ice: "#6da4bd",
+  board: "#5e5266",
   rubber: "#a4487c",
 };
 

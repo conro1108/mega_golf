@@ -175,11 +175,19 @@ export function platform(
   return { material, points: [[x1, topY], [x2, topY], [x2, baseline], [x1, baseline]] };
 }
 
-/** Left and right bumpers, the standing walls of a side-view hole. */
+/**
+ * The standing walls at either end of a side-view hole.
+ *
+ * `board`, not `rubber`, for the same reason the top-down rooms are: a wall
+ * that returns nine tenths of the ball's speed is a backboard. With these
+ * bouncy, a launch fired past the pocket came back off the end wall and dropped
+ * in anyway, so overcooking the one shot the hole asks for was free — Warm Up
+ * holed in one on every single attempt, from a shot aimed well past the cup.
+ */
 export function sides(width: number, height: number): Terrain[] {
   return [
-    { material: "rubber", points: [[-8, 0], [0, 0], [0, height], [-8, height]] },
-    { material: "rubber", points: [[width, 0], [width + 8, 0], [width + 8, height], [width, height]] },
+    { material: "board", points: [[-8, 0], [0, 0], [0, height], [-8, height]] },
+    { material: "board", points: [[width, 0], [width + 8, 0], [width + 8, height], [width, height]] },
   ];
 }
 
