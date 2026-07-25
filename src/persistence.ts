@@ -61,8 +61,11 @@ export interface BestRun {
  *     instead of a bare constant, and the cup mouth grew 8 -> 10 — v11 left the
  *     cup lipping out putts and letting overhit ones sail through, since a
  *     slicker green sheds less speed by the time it reaches the cup.
+ * v13: the cup went generous rather than merely fixed — capture's roll-left
+ *     budget 50 -> 200, the mouth 10 -> 14, the magnet 1300 -> 2000. A putt
+ *     that ran hot should drop, not lip out.
  */
-const BEST_PREFIX = "megagolf:best:v12:";
+const BEST_PREFIX = "megagolf:best:v13:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {

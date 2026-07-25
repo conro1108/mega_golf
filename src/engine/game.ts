@@ -112,12 +112,19 @@ const AIR_DRAG = lieDrag(0.06 * TEMPO);
  * threshold sized for the old decel started lipping out putts that used to
  * drop and letting overhit ones sail through instead of settling — the cup got
  * stingier exactly when surfaces got more forgiving to read. Scaling with
- * green's decel keeps the same ~50-unit roll-left the cup has always given,
- * regardless of how much bite the green under it has.
+ * green's decel keeps the roll-left the cup gives constant regardless of how
+ * much bite the green under it has.
+ *
+ * 200, not 50: the first pass at this kept the same forgiveness the cup always
+ * had, and that wasn't the ask — a minigolf cup should read as generous, not
+ * merely no-worse-than-before. At 200 a ball can be well over half its max
+ * launch speed and still drop if it's over the cup, so lipping out becomes the
+ * exception (badly overhit or badly missed) rather than the thing that happens
+ * to an ordinary putt that ran a little hot.
  */
-const CAPTURE_SPEED = Math.sqrt(2 * MATERIALS.green.rollingDecel * 50);
+const CAPTURE_SPEED = Math.sqrt(2 * MATERIALS.green.rollingDecel * 200);
 /** Pull toward cup centre, in units/sec², applied while inside the cup sensor. */
-const CAPTURE_ACCEL = 1300 * ACCEL_SCALE;
+const CAPTURE_ACCEL = 2000 * ACCEL_SCALE;
 
 /** Below this speed, and in contact, the ball is a candidate for settling. */
 const REST_SPEED = 7 * TEMPO;
