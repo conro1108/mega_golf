@@ -10,7 +10,8 @@
     "playtest": "vite-node src/playtest/report.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "probe": "vite-node src/playtest/probe.ts"
+    "probe": "vite-node src/playtest/probe.ts",
+    "icons": "node tools/make-icons.mjs"
   },
   "devDependencies": {
     "@types/matter-js": "^0.20.2",
