@@ -100,14 +100,24 @@ const AIR_DRAG = lieDrag(0.06 * TEMPO);
 /**
  * Only a slow-enough ball is captured by the cup; a fast one is meant to lip
  * out. Under a constant rolling deceleration this is really a *distance*
- * setting: it leaves 13 units of roll on green — at any TEMPO, since both sides
- * of `v²/2a` scale together — so the ball has to be arriving at the end of its
- * travel, not merely passing through. Raise it
- * and the cup becomes a basket you can throw at from any power that gets there.
+ * setting: it leaves `CAPTURE_SPEED² / 2a` of roll on whatever surface the cup
+ * sits on — at any TEMPO, since both sides of `v²/2a` scale together — so the
+ * ball has to be arriving at the end of its travel, not merely passing
+ * through. Raise it and the cup becomes a basket you can throw at from any
+ * power that gets there.
+ *
+ * Tied to green's own rolling resistance rather than a bare constant: when the
+ * surfaces went slicker (`world.ts`, green's decel 480 -> 300) a ball crossing
+ * the cup at a given point in its swing had shed less speed than before, so a
+ * threshold sized for the old decel started lipping out putts that used to
+ * drop and letting overhit ones sail through instead of settling — the cup got
+ * stingier exactly when surfaces got more forgiving to read. Scaling with
+ * green's decel keeps the same ~50-unit roll-left the cup has always given,
+ * regardless of how much bite the green under it has.
  */
-const CAPTURE_SPEED = 110 * TEMPO;
+const CAPTURE_SPEED = Math.sqrt(2 * MATERIALS.green.rollingDecel * 50);
 /** Pull toward cup centre, in units/sec², applied while inside the cup sensor. */
-const CAPTURE_ACCEL = 900 * ACCEL_SCALE;
+const CAPTURE_ACCEL = 1300 * ACCEL_SCALE;
 
 /** Below this speed, and in contact, the ball is a candidate for settling. */
 const REST_SPEED = 7 * TEMPO;

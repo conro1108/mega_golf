@@ -18,7 +18,9 @@ const { Bodies, Body, Bounds, Common } = Matter;
 Common.setDecomp(decomp);
 
 export const BALL_RADIUS = 3;
-export const CUP_RADIUS = 8;
+// A ball twice its own radius past the rim still drops — see CAPTURE_SPEED for
+// why a wider mouth alone isn't the fix.
+export const CUP_RADIUS = 10;
 
 /**
  * Labels the game logic matches collision events against. Matter has no

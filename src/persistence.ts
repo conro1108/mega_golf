@@ -57,8 +57,12 @@ export interface BestRun {
  * v11: the surfaces themselves went slick — green from 480 to 300, and the rest
  *     of the table with it — so the ball holds its line like a pool ball across
  *     cloth. Four top-down rooms re-cut around the longer carry.
+ * v12: the cup's capture speed now scales with green's own rolling resistance
+ *     instead of a bare constant, and the cup mouth grew 8 -> 10 — v11 left the
+ *     cup lipping out putts and letting overhit ones sail through, since a
+ *     slicker green sheds less speed by the time it reaches the cup.
  */
-const BEST_PREFIX = "megagolf:best:v11:";
+const BEST_PREFIX = "megagolf:best:v12:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {
