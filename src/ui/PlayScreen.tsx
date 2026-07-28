@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PlaySession, type Snapshot } from "../session";
-import { isTopDown, type Hole, type Shot } from "../engine/world";
+import type { Hole, Shot } from "../engine/world";
 
 export interface PlayScreenProps {
   hole: Hole;
@@ -46,7 +46,7 @@ export function PlayScreen({
 }: PlayScreenProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sessionRef = useRef<PlaySession | null>(null);
-  const [snap, setSnap] = useState<Snapshot>({ strokes: 0, holed: false, lie: undefined });
+  const [snap, setSnap] = useState<Snapshot>({ strokes: 0, holed: false, lie: "green" });
   const [isNewBest, setIsNewBest] = useState(false);
 
   // `onHoled` closes over round state that changes as you play, so it is held
@@ -82,7 +82,6 @@ export function PlayScreen({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "o") sessionRef.current?.toggleOverview();
       // A retry picks up whatever the best is now, so a run you just recorded
       // becomes the ghost you play against next.
       if (e.key === "r") {
@@ -93,8 +92,6 @@ export function PlayScreen({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [hole]);
-
-  const topDown = isTopDown(hole);
 
   return (
     <>
@@ -110,9 +107,6 @@ export function PlayScreen({
             <div>
               <span className="strokes">{snap.strokes}</span>
               <span className="par">par {hole.par}</span>
-            </div>
-            <div className={`lens ${topDown ? "top" : "side"}`}>
-              {topDown ? "▦ TOP-DOWN" : "▤ SIDE VIEW"}
             </div>
           </div>
           <div className="round">

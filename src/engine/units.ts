@@ -2,8 +2,8 @@
  * World units <-> Matter.js units.
  *
  * Holes are authored in world units and seconds (a max launch is `MAX_POWER`
- * units/sec, side-view gravity is `DEFAULT_GRAVITY`), because that is what hole
- * geometry is tuned against. Matter integrates in *pixels per timestep* and folds the
+ * units/sec), because that is what hole geometry is tuned against. Matter
+ * integrates in *pixels per timestep* and folds the
  * timestep into its own numbers, so the two need a conversion — but only three
  * constants' worth, all derived from one identity rather than tuned by feel.
  *
@@ -21,12 +21,12 @@
  * at — the one knob for "everything feels slow" that moves no geometry.
  *
  * Every distance in the game is `v² / a`: a putt's carry is `v²/2a` under
- * rolling resistance, a lob's range is `v²/g`. So scaling launch speed by TEMPO
- * and *every acceleration* by TEMPO² leaves all of them exactly where they
- * were, while the clock on each shot shrinks by 1/TEMPO. Which is why the tuned
- * numbers elsewhere are written as their original value times one of these:
- * MAX_POWER and the rest-and-capture speeds by TEMPO, gravity and every
- * `rollingDecel` by ACCEL_SCALE. Change this alone and no hole needs re-cutting
+ * rolling resistance. So scaling launch speed by TEMPO and *every acceleration*
+ * by TEMPO² leaves all of them exactly where they were, while the clock on each
+ * shot shrinks by 1/TEMPO. Which is why the tuned numbers elsewhere are written
+ * as their original value times one of these: MAX_POWER and the rest-and-capture
+ * speeds by TEMPO, the cup's pull and every `rollingDecel` by ACCEL_SCALE.
+ * Change this alone and no hole needs re-cutting
  * and no par moves; change one side of it and the whole course does.
  */
 export const TEMPO = 4 / 3;
@@ -39,22 +39,19 @@ export const ACCEL_SCALE = TEMPO * TEMPO;
  * knob for "the ball should run more", and the *opposite* of TEMPO in what it
  * costs. Carry is `v²/2a`, so this multiplies every distance in the game by
  * 1/GLIDE and moves the holes underneath it: at 0.75 a full swing on green
- * travels 648 units rather than 486, a third of a top-down room further. Expect
- * pars to move, and expect any hole whose idea is a *distance* — "further than
- * one swing", "two drives and a putt" — to need re-cutting to match.
+ * travels 648 units rather than 486, a third of a room further. Expect pars to
+ * move, and expect any hole whose idea is a *distance* — "further than one
+ * swing", "two drives and a putt" — to need re-cutting to match.
  *
- * 0.7 is the floor the current courses stand on: below it the bot can no longer
- * finish The Beach or The Squeeze at all, because both are sized so a ball that
- * runs much further than this can't be stopped anywhere useful.
- *
- * Applies to rolling resistance only. Gravity is not in here: a lighter gravity
- * would change how an arc *flies*, which is a different complaint.
+ * `npm run playtest` is the check: a course this knob has moved under is a
+ * course whose rooms are the wrong size, and the bot getting stuck is how that
+ * shows up first.
  */
 export const GLIDE = 0.75;
 
 /**
  * An authored surface deceleration in world units/sec², as the engine gets it.
- * The number in `MATERIALS` stays the one the courses were laid out against;
+ * The number in `MATERIALS` stays the one the course was laid out against;
  * the two global knobs are applied here rather than smeared through the table.
  */
 export function decel(authored: number): number {
@@ -91,8 +88,7 @@ export const STRIKE_FORCE = STEP_HZ / 1e6;
  * Matter's base delta, 1/60s. Not a tick rate — a normalisation constant.
  *
  * `Body.updateVelocities` scales the reported velocity by
- * `_baseDelta / body.deltaTime`, and `frictionAir` is divided by the same
- * ratio before it is applied. So both of those are expressed per 1/60s no
+ * `_baseDelta / body.deltaTime`, so the velocity Matter reports is per 1/60s no
  * matter what `STEP_HZ` is, while positions and forces integrate at the real
  * delta. Mixing the two up reads every speed in the game as double.
  */
@@ -103,13 +99,3 @@ export function speedOf(velocity: { x: number; y: number }): number {
   return Math.hypot(velocity.x, velocity.y) * BASE_HZ;
 }
 
-/**
- * A per-second damping rate as Matter's `frictionAir`: the fraction of
- * velocity lost per 1/60s. See BASE_HZ for why that isn't STEP_HZ.
- *
- * Air drag only. Rolling resistance is a constant deceleration rather than
- * damping, so it is a force `game.ts` applies itself — see `Material.rollingDecel`.
- */
-export function lieDrag(ratePerSecond: number): number {
-  return ratePerSecond / BASE_HZ;
-}

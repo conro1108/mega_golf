@@ -1,10 +1,6 @@
 /**
- * Title screen: game name, the two courses as tabs, and the selected course's
- * progress, play button and hole grid.
- *
- * Picking a perspective is the first decision the game asks for, so the two
- * courses are the most prominent thing under the wordmark rather than a
- * setting buried somewhere.
+ * Title screen: game name, how far through the course you are, the play button
+ * and the hole grid.
  *
  * The dusk sky and hills behind this are still canvas (`drawTitleBackdrop`) —
  * they're the game's own art, not chrome — but everything you can press is
@@ -12,7 +8,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import type { Course } from "../holes";
+import type { Hole } from "../engine/world";
 import { drawTitleBackdrop } from "../render/draw";
 import { fitCanvas } from "../render/view";
 
@@ -53,25 +49,19 @@ function Backdrop(): React.JSX.Element {
 }
 
 export interface TitleScreenProps {
-  courses: Course[];
-  courseIndex: number;
+  holes: Hole[];
   bestStrokes: (number | null)[];
   /** First hole with no recorded round score; 0 means nothing played yet. */
   furthestUnplayed: number;
-  onPickCourse(i: number): void;
   onPlay(holeIndex: number): void;
 }
 
 export function TitleScreen({
-  courses,
-  courseIndex,
+  holes,
   bestStrokes,
   furthestUnplayed,
-  onPickCourse,
   onPlay,
 }: TitleScreenProps): React.JSX.Element {
-  const course = courses[courseIndex];
-  const holes = course.holes;
   const done = bestStrokes.reduce<number>((n, s) => n + (s !== null ? 1 : 0), 0);
 
   return (
@@ -79,22 +69,7 @@ export function TitleScreen({
       <Backdrop />
       <div className="screen title">
         <h1 className="wordmark">MEGA GOLF</h1>
-        <p className="tagline">two courses, two ways to play</p>
-
-        <div className="tabs" role="tablist" aria-label="Course">
-          {courses.map((c, i) => (
-            <button
-              key={c.id}
-              role="tab"
-              className="tab"
-              aria-selected={i === courseIndex}
-              onClick={() => onPickCourse(i)}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-        <p className="blurb">{course.blurb}</p>
+        <p className="tagline">bank it — angles, walls, no gravity</p>
 
         <div className="progress">
           <span>

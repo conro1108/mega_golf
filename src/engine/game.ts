@@ -11,33 +11,17 @@
  * Two things have to happen at the right point in Matter's update cycle:
  *
  * - **Forces are cleared at the end of every `Engine.update`**, after collision
- *   events fire. So anything that pushes the ball — gravity's zone override,
- *   the cup's pull — is applied in `beforeUpdate`, and collision handlers only
+ *   events fire. So anything that pushes the ball — rolling resistance, the
+ *   cup's pull — is applied in `beforeUpdate`, and collision handlers only
  *   record that it *should* be.
  * - **Position is not safe to mutate mid-solve.** A hazard or an out-of-bounds
  *   reset is therefore queued by the event and carried out in `afterUpdate`.
  */
 
 import Matter from "matter-js";
-import {
-  DEFAULT_GRAVITY,
-  MATERIALS,
-  zoneAt,
-  type Hole,
-  type MaterialId,
-  type Shot,
-} from "./world";
+import { MATERIALS, zoneAt, type Hole, type MaterialId, type Shot } from "./world";
 import { BALL_RADIUS, CUP_RADIUS, LABEL, createBall, createHoleBodies, dataOf } from "./bodies";
-import {
-  ACCEL_SCALE,
-  GRAVITY_SCALE,
-  STEP_HZ,
-  STEP_MS,
-  STRIKE_FORCE,
-  TEMPO,
-  lieDrag,
-  speedOf,
-} from "./units";
+import { ACCEL_SCALE, GRAVITY_SCALE, STEP_HZ, STEP_MS, STRIKE_FORCE, TEMPO, speedOf } from "./units";
 
 const { Body, Composite, Engine, Events, Resolver, Runner, Sleeping, Vector } = Matter;
 
@@ -57,9 +41,8 @@ Resolver._restingThresh = 0.5;
 
 /**
  * Fastest a clean lie can launch the ball; the input layer maps drag onto this.
- * Tuned together with DEFAULT_GRAVITY: power² / gravity fixes the carry of a
- * max launch, so raising both in proportion keeps every hole's geometry
- * reachable while making the flight play out faster.
+ * Sized against green's rolling resistance: `power² / 2a` is the carry of a
+ * full swing, which is the number every room in the course is cut to.
  */
 export const MAX_POWER = 540 * TEMPO;
 
@@ -79,23 +62,15 @@ export function maxPowerForLie(material: MaterialId | undefined): number {
  * Launch speed for a drag of `frac` of the maximum pull-back.
  *
  * Square root, so that **drag length is distance**. How far a shot goes is
- * quadratic in launch speed in both perspectives — rolling resistance is a
- * constant deceleration, giving v²/2a, and a ballistic arc's range is
- * v²sin(2θ)/g — so a square-root power curve composes with that into a straight
- * line: pull back half as far, go half as far. A linear curve instead crams the
+ * quadratic in launch speed — rolling resistance is a constant deceleration,
+ * giving v²/2a — so a square-root power curve composes with that into a
+ * straight line: pull back half as far, go half as far. A linear curve crams the
  * whole short game into the first few pixels of the drag and makes the last few
  * worth 40% of the hole, which is what picking a power has to stop feeling like.
  */
 export function powerForDrag(frac: number, maxPower: number): number {
   return Math.sqrt(Math.min(Math.max(frac, 0), 1)) * maxPower;
 }
-
-/**
- * Air drag on a ball that is touching nothing, so an arc stays near-ballistic.
- * The one place exponential damping is still the right model: air resistance
- * really does scale with speed, and a flying ball is not trying to stop.
- */
-const AIR_DRAG = lieDrag(0.06 * TEMPO);
 
 /**
  * Only a slow-enough ball is captured by the cup; a fast one is meant to lip
@@ -126,7 +101,7 @@ const CAPTURE_SPEED = Math.sqrt(2 * MATERIALS.green.rollingDecel * 200);
 /** Pull toward cup centre, in units/sec², applied while inside the cup sensor. */
 const CAPTURE_ACCEL = 2000 * ACCEL_SCALE;
 
-/** Below this speed, and in contact, the ball is a candidate for settling. */
+/** Below this speed the ball is a candidate for settling. */
 const REST_SPEED = 7 * TEMPO;
 /**
  * Consecutive resting steps required before the ball is declared settled.
@@ -159,10 +134,8 @@ export interface Game {
   safe: Matter.Vector;
   /** Sub-cups already banked this attempt, in `hole.checkpoints` order. */
   checkpointsHit: boolean[];
-  /** Whether the ball is touching ground this step. Drives drag and the juice. */
-  contact: boolean;
-  /** The material last under the ball — the "lie" a shot is played from. */
-  groundMaterial: MaterialId | undefined;
+  /** The material under the ball — the "lie" a shot is played from. */
+  groundMaterial: MaterialId;
   /** Set while the ball overlaps the cup sensor; drives the capture pull. */
   nearCup: boolean;
   restCounter: number;
@@ -172,25 +145,19 @@ export interface Game {
 
 export function createGame(hole: Hole): Game {
   const engine = Engine.create({ enableSleeping: false });
-  // Matter's gravity is `mass * gravity * gravity.scale`; picking the scale
-  // this way lets `engine.gravity` be the hole's acceleration vector in world
-  // units/sec² verbatim. See units.ts.
+  // The game is seen from above: there is no down. Matter defaults to (0, 1),
+  // which is a phantom 1 unit/sec² with nothing to oppose it — the ball slid to
+  // the bottom rail on its own before you had touched it. `scale` still has to
+  // be ours, because the cup's pull is applied as `mass * a * GRAVITY_SCALE`.
   engine.gravity.scale = GRAVITY_SCALE;
-
-  // Gravity has to be right *before* the first step, not from the first shot:
-  // `applyForces` only runs while the ball is moving, so a hole that never set
-  // it here spent its whole pre-shot life under Matter's default (0, 1). On a
-  // top-down hole that is a phantom 1 unit/sec² downward with nothing to oppose
-  // it — the ball slid to the bottom rail on its own before you touched it.
-  const g0 = zoneAt(hole, hole.start[0], hole.start[1])?.gravity ?? hole.gravity ?? DEFAULT_GRAVITY;
-  engine.gravity.x = g0[0];
-  engine.gravity.y = g0[1];
+  engine.gravity.x = 0;
+  engine.gravity.y = 0;
 
   const ball = createBall(hole.start[0], hole.start[1]);
   Composite.add(engine.world, [...createHoleBodies(hole), ball]);
   // Parked, not merely stationary: an awake ball at the tee is integrated every
-  // step, so any gravity at all creeps it off the spot the hole authored. It
-  // wakes on `strike`. Starts are authored resting on terrain (`restY`).
+  // step, and rounding alone would creep it off the spot the hole authored. It
+  // wakes on `strike`.
   Sleeping.set(ball, true);
 
   const game: Game = {
@@ -203,8 +170,9 @@ export function createGame(hole: Hole): Game {
     strokes: 0,
     safe: Vector.create(hole.start[0], hole.start[1]),
     checkpointsHit: new Array(hole.checkpoints?.length ?? 0).fill(false),
-    contact: false,
-    groundMaterial: undefined,
+    // The tee is a lie like any other, and it decides the first shot's power
+    // cap — so it is read here rather than waiting for the ball to move.
+    groundMaterial: zoneAt(hole, hole.start[0], hole.start[1])?.floor ?? hole.floor,
     nearCup: false,
     restCounter: 0,
     pendingPenalty: 0,
@@ -259,44 +227,30 @@ export function strike(game: Game, shot: Shot): void {
 /**
  * Everything that pushes the ball, applied before Matter integrates.
  *
- * Also the one place gravity and drag are chosen, because both depend on where
- * the ball is: a zone can override gravity or name a different floor, and drag
- * depends on whether the ball is rolling on something or flying through air.
+ * Also the one place the lie is chosen, because it depends on where the ball
+ * is: a hole names a floor, and a zone can name a different one over part of it.
  */
 function applyForces(game: Game): void {
   const { ball, hole } = game;
   if (game.state !== "moving") return;
 
-  const zone = zoneAt(hole, ball.position.x, ball.position.y);
-  const g = zone?.gravity ?? hole.gravity ?? DEFAULT_GRAVITY;
-  game.engine.gravity.x = g[0];
-  game.engine.gravity.y = g[1];
-
-  // A top-down hole names a floor instead of standing the ball on geometry, so
-  // the ball is in contact everywhere within it. Side-view holes leave `floor`
-  // unset and take their contact from the collision events instead.
-  const floor = zone?.floor ?? hole.floor;
-  if (floor !== undefined) {
-    game.contact = true;
-    game.groundMaterial = floor;
-  }
+  // The ball is on the floor everywhere — there is no air to be in — so the lie
+  // is simply whichever surface it is over.
+  const floor = zoneAt(hole, ball.position.x, ball.position.y)?.floor ?? hole.floor;
+  game.groundMaterial = floor;
 
   // Rolling resistance is a constant deceleration opposing travel, not damping
   // proportional to speed — see `Material.rollingDecel` for why the difference
   // is the entire feel of a putt. Matter has no such force, so it is applied
-  // here; `frictionAir` is left to the air alone.
-  const rolling = game.contact ? game.groundMaterial : undefined;
-  ball.frictionAir = rolling === undefined ? AIR_DRAG : 0;
-  if (rolling !== undefined) {
-    const speed = speedOf(ball.velocity);
-    const v = Vector.magnitude(ball.velocity);
-    if (v > 0) {
-      // Capped at the deceleration that lands exactly on zero this tick, so a
-      // near-stopped ball settles instead of being shoved into reverse.
-      const a = Math.min(MATERIALS[rolling].rollingDecel, speed * STEP_HZ);
-      const f = ball.mass * a * GRAVITY_SCALE;
-      Body.applyForce(ball, ball.position, Vector.mult(ball.velocity, -f / v));
-    }
+  // here; the ball's own `frictionAir` stays 0.
+  const speed = speedOf(ball.velocity);
+  const v = Vector.magnitude(ball.velocity);
+  if (v > 0) {
+    // Capped at the deceleration that lands exactly on zero this tick, so a
+    // near-stopped ball settles instead of being shoved into reverse.
+    const a = Math.min(MATERIALS[floor].rollingDecel, speed * STEP_HZ);
+    const f = ball.mass * a * GRAVITY_SCALE;
+    Body.applyForce(ball, ball.position, Vector.mult(ball.velocity, -f / v));
   }
 
   // Magnetic capture: once a slow-enough ball is over the cup, pull it toward
@@ -306,16 +260,13 @@ function applyForces(game: Game): void {
     const to = Vector.sub(Vector.create(hole.cup[0], hole.cup[1]), ball.position);
     const d = Vector.magnitude(to);
     if (d > 0) {
-      // Same identity as gravity: a force of `mass * a * GRAVITY_SCALE`
-      // produces an acceleration of `a` world units/sec².
+      // The identity Matter's own gravity uses: a force of
+      // `mass * a * GRAVITY_SCALE` produces an acceleration of `a` world
+      // units/sec². See units.ts.
       const f = ball.mass * CAPTURE_ACCEL * GRAVITY_SCALE;
       Body.applyForce(ball, ball.position, Vector.mult(Vector.div(to, d), f));
     }
   }
-
-  // Contact is re-established from scratch each step by the collision events;
-  // a floor (above) re-asserts itself next step.
-  if (floor === undefined) game.contact = false;
 }
 
 /**
@@ -340,10 +291,6 @@ function onCollision(game: Game, pairs: Matter.Pair[], started: boolean): void {
     const data = dataOf(other);
 
     switch (other.label) {
-      case LABEL.terrain:
-        game.contact = true;
-        if (data.material) game.groundMaterial = data.material;
-        break;
       case LABEL.cup:
         game.nearCup = true;
         break;
@@ -405,7 +352,7 @@ function resolveRules(game: Game): void {
     return;
   }
 
-  if (game.contact && speed < REST_SPEED) {
+  if (speed < REST_SPEED) {
     game.restCounter += 1;
     if (game.restCounter >= REST_STEPS) settle(game);
   } else {
@@ -423,9 +370,10 @@ function resetToSafe(game: Game): void {
 /**
  * Bring the ball to a stop and park it there.
  *
- * `Sleeping.set` rather than just zeroing velocity: a settled ball on a slope
- * would otherwise be pulled straight back into motion by gravity on the next
- * step, and creep downhill for the rest of the hole.
+ * `Sleeping.set` rather than just zeroing velocity: a ball that comes to rest
+ * inside the cup's magnet radius without being captured would otherwise be
+ * pulled straight back into motion on the next step, and creep for the rest of
+ * the hole.
  */
 function settle(game: Game): void {
   Body.setVelocity(game.ball, Vector.create(0, 0));

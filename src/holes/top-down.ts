@@ -1,13 +1,10 @@
 /**
- * The top-down course: banks and routing.
+ * The course: banks and routing.
  *
- * Gravity is off and the floor holds the ball, so there is no arc to read —
- * skill is angles, walls, and how much speed survives a surface. Same ball,
- * same slingshot gesture, same scoring as the side-view course; only what you
- * read changes. Nothing in here ever switches perspective mid-hole.
- *
- * Physics-wise a top-down hole is just `gravity: [0, 0]` plus a `floor`
- * material — see DESIGN.md "Two perspectives" and `engine/game.ts`.
+ * The game is seen from above. There is no gravity and no arc to read — skill
+ * is angles, walls, and how much speed survives a surface. Physics-wise a hole
+ * is a `floor` material the ball rolls across, walls in `terrain` to play off,
+ * and `zones` where the floor changes; see `engine/game.ts`.
  *
  * ## What every hole here owes the player
  *
@@ -74,7 +71,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 2,
     width: 840,
     height: 270,
-    gravity: [0, 0],
     floor: "green",
     // The one hole on the course with no greedy route, on purpose: it is where
     // you learn that pulling back twice as far goes twice as far, and it can
@@ -98,7 +94,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 2,
     width: 870,
     height: 435,
-    gravity: [0, 0],
     floor: "green",
     // Safe: down and through the wide gap at the bottom, across the shag, then
     // up to the cup — three unhurried shots, and the pond means the middle one
@@ -140,7 +135,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 2,
     width: 480,
     height: 270,
-    gravity: [0, 0],
     floor: "green",
     // Safe: down the left of the divider, through the gap, then round the
     // outside of the trap on clean floor. Greedy: straight across the shag rim,
@@ -166,7 +160,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 2,
     width: 480,
     height: 300,
-    gravity: [0, 0],
     floor: "ice",
     // Safe: play into the band of rough across the middle, which is the only
     // place on this hole a ball will actually stop, then a short one to the
@@ -193,7 +186,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 2,
     width: 720,
     height: 480,
-    gravity: [0, 0],
     floor: "green",
     // Safe: round the left end of the moat and up the outside, three unhurried
     // shots on dry floor. Greedy: straight up the causeway at pace and let the
@@ -229,7 +221,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 3,
     width: 520,
     height: 420,
-    gravity: [0, 0],
     floor: "green",
     // Safe: the long way, over the top of the island past the wall stub, on
     // clean floor the whole way. Greedy: the inside line down the right, which
@@ -257,7 +248,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 3,
     width: 750,
     height: 480,
-    gravity: [0, 0],
     floor: "green",
     // Safe: the shag crossing, which is slow enough to stop wherever you like
     // and costs a stroke for the privilege. Greedy: the ice express along the
@@ -284,7 +274,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 3,
     width: 420,
     height: 420,
-    gravity: [0, 0],
     floor: "green",
     // Safe: stage in the open right-hand strip, then drop through the mouth at
     // the top of the pocket. Greedy: one long bank off the right rail that
@@ -304,7 +293,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
     par: 3,
     width: 560,
     height: 300,
-    gravity: [0, 0],
     floor: "green",
     // Safe: creep up the middle between the bumpers in short controlled shots.
     // Greedy: hit the first bumper on its shoulder and let it throw you the
@@ -336,7 +324,6 @@ export const TOP_DOWN_COURSE: Hole[] = [
      */
     width: 900,
     height: 560,
-    gravity: [0, 0],
     floor: "green",
     // Safe: the full serpentine, right along the top, down the right-hand gap,
     // left along the middle, down the left-hand gap, right along the bottom.

@@ -4,10 +4,10 @@
  * the round.
  */
 
-import type { Course } from "../holes";
+import type { Hole } from "../engine/world";
 
 export interface ScorecardProps {
-  course: Course;
+  holes: Hole[];
   /** This session's official score per hole — first completion only, per DESIGN.md. */
   strokes: (number | null)[];
   onDone(): void;
@@ -20,9 +20,7 @@ interface Section {
   of: number;
 }
 
-export function Scorecard({ course, strokes, onDone }: ScorecardProps): React.JSX.Element {
-  const holes = course.holes;
-
+export function Scorecard({ holes, strokes, onDone }: ScorecardProps): React.JSX.Element {
   const section = (from: number, to: number): Section => {
     let par = 0;
     let total = 0;
@@ -48,7 +46,6 @@ export function Scorecard({ course, strokes, onDone }: ScorecardProps): React.JS
   return (
     <div className="screen scorecard" onClick={onDone}>
       <h1>SCORECARD</h1>
-      <p>{course.name}</p>
 
       <div className="rows">
         {rows.map(([label, s]) => (

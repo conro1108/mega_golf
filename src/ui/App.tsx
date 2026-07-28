@@ -1,5 +1,5 @@
 /**
- * The shell: which screen you're on, which course and hole, and the round.
+ * The shell: which screen you're on, which hole, and the round.
  *
  * Everything here changes at human speed — a tap, a hole ending — which is
  * exactly the state React is good for. Anything that changes per frame lives
@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { COURSES } from "../holes";
+import { HOLES } from "../holes";
 import type { Shot } from "../engine/world";
 import { loadBest, saveBestIfBetter, memoryStorage, type Storage } from "../persistence";
 import { TitleScreen } from "./TitleScreen";
@@ -34,21 +34,15 @@ export function App(): React.JSX.Element {
   const store = storage.current;
 
   const [route, setRoute] = useState<Route>("title");
-  const [courseIndex, setCourseIndex] = useState(0);
   const [holeIndex, setHoleIndex] = useState(0);
-  /**
-   * This session's official scorecard — first completion per hole, per
-   * DESIGN.md — kept per course, so playing a few top-down holes doesn't
-   * disturb a side-view round in progress.
-   */
-  const [roundStrokes, setRoundStrokes] = useState<(number | null)[][]>(() =>
-    COURSES.map((c) => c.holes.map(() => null)),
+  /** This session's official scorecard — first completion per hole, per DESIGN.md. */
+  const [roundStrokes, setRoundStrokes] = useState<(number | null)[]>(() =>
+    HOLES.map(() => null),
   );
   /** Bumped whenever a best is written, to re-read them from storage. */
   const [bestsVersion, setBestsVersion] = useState(0);
 
-  const course = COURSES[courseIndex];
-  const holes = course.holes;
+  const holes = HOLES;
 
   const bestStrokes = useMemo(
     () => holes.map((h) => loadBest(store, h.name)?.strokes ?? null),
@@ -62,7 +56,7 @@ export function App(): React.JSX.Element {
     [hole, store, bestsVersion],
   );
 
-  const scores = roundStrokes[courseIndex];
+  const scores = roundStrokes;
   const firstUnplayed = Math.max(0, scores.indexOf(null));
 
   /** Strokes-to-par across holes completed so far this round, or null before the first. */
@@ -87,16 +81,16 @@ export function App(): React.JSX.Element {
   const handleHoled = useCallback(
     (strokes: number, shots: readonly Shot[]): boolean => {
       setRoundStrokes((prev) => {
-        if (prev[courseIndex][holeIndex] !== null) return prev;
-        const next = prev.map((row) => row.slice());
-        next[courseIndex][holeIndex] = strokes;
+        if (prev[holeIndex] !== null) return prev;
+        const next = prev.slice();
+        next[holeIndex] = strokes;
         return next;
       });
       const better = saveBestIfBetter(store, hole.name, { strokes, shots });
       if (better) setBestsVersion((v) => v + 1);
       return better;
     },
-    [courseIndex, holeIndex, hole, store],
+    [holeIndex, hole, store],
   );
 
   const handleNext = useCallback(() => {
@@ -120,16 +114,14 @@ export function App(): React.JSX.Element {
   }
 
   if (route === "scorecard") {
-    return <Scorecard course={course} strokes={scores} onDone={() => setRoute("title")} />;
+    return <Scorecard holes={holes} strokes={scores} onDone={() => setRoute("title")} />;
   }
 
   return (
     <TitleScreen
-      courses={COURSES}
-      courseIndex={courseIndex}
+      holes={holes}
       bestStrokes={bestStrokes}
       furthestUnplayed={firstUnplayed}
-      onPickCourse={setCourseIndex}
       onPlay={openHole}
     />
   );

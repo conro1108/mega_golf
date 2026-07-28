@@ -1,9 +1,13 @@
 # CLAUDE.md
 
 mega_golf is a mobile-first pixel-art physics minigolf game (static, deployed
-on Vercel). Side-view, drag-to-aim slingshot, handmade holes. Every course ends
-in a **mega hole** — a sprawling multi-screen finale. `DESIGN.md` is the
-design source of truth.
+on Vercel). Top-down, drag-to-aim slingshot, handmade holes, no gravity — skill
+is banks, angles and routing. The course ends in a **mega hole**, a sprawling
+multi-screen finale. `DESIGN.md` is the design source of truth.
+
+The game shipped a second, side-view course for a while — skee-ball arcs, a
+gravity vector, its own renderer and minimap. It is gone; don't reintroduce a
+per-perspective branch. See "One perspective" in DESIGN.md.
 
 TypeScript + Vite. Physics is **Matter.js**, used natively — no wrapper layer,
 no shadow physics API. React owns the shell (title, scorecard, HUD); the play
@@ -84,18 +88,17 @@ Lowering it will silently break the top-down course, which is why it is derived
 from `TEMPO` rather than written down.
 
 **Speed and shape are separate knobs.** `TEMPO` in `units.ts` scales launch
-speed by *k* and every acceleration (gravity, `rollingDecel`, the cup's pull) by
-*k²*, so every distance in the game — `v²/2a` for a putt, `v²/g` for an arc —
-stays exactly where it was and only the clock changes. "Too slow" is a tempo
-change and moves no par; "goes too far" is a materials change and moves all of
-them. Don't fix one with the other.
+speed by *k* and every acceleration (`rollingDecel`, the cup's pull) by *k²*, so
+every distance in the game — `v²/2a` for a putt — stays exactly where it was and
+only the clock changes. "Too slow" is a tempo change and moves no par; "goes too
+far" is a materials change and moves all of them. Don't fix one with the other.
 
 **`GLIDE`, next to it, is the other one** — how much of its authored rolling
 resistance a surface actually gets, and therefore every distance in the game.
 It is not free the way TEMPO is: any hole whose idea *is* a distance ("further
 than one swing", "two drives and a putt", a needle that leaves a putt) has to be
-re-cut when it moves, and pars move with it. 0.7 is the floor the current
-courses stand on — below it the bot cannot finish The Beach or The Squeeze.
+re-cut when it moves, and pars move with it. Move it and re-run `npm run
+playtest`; the check that matters is that every hole still finishes.
 
 ## Playtesting
 

@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { smooth, ridge, blob, pocket, platform, restY, SPACING, type Pt } from "./shape";
-import { BALL_RADIUS, MAX_POWER, createGame, simulateShot } from "../engine/game";
-import type { Hole } from "../engine/world";
+import { smooth, blob, thickCurve, SPACING, type Pt } from "./shape";
 
 const PROFILE: Pt[] = [
   [0, 210],
@@ -76,90 +74,23 @@ describe("smooth", () => {
   });
 });
 
-describe("ridge", () => {
-  const t = ridge("green", PROFILE, 300);
-
-  it("closes the surface down to the baseline", () => {
-    const pts = t.points;
-    expect(pts[pts.length - 1]).toEqual([PROFILE[0][0], 300]);
-    expect(pts[pts.length - 2]).toEqual([PROFILE[PROFILE.length - 1][0], 300]);
-  });
-
-  it("keeps the whole body under the baseline and over the profile", () => {
-    for (const [, y] of t.points) expect(y).toBeLessThanOrEqual(300);
-    expect(t.material).toBe("green");
-  });
-});
-
-describe("restY", () => {
-  it("puts a resting ball one radius above the surface", () => {
-    const surface = smooth(PROFILE);
-    const x = 240;
-    const onSurface = surface.find((p) => p[0] === x)!;
-    expect(restY(PROFILE, x)).toBeCloseTo(onSurface[1] - BALL_RADIUS, 10);
-  });
-
-  it("interpolates between samples rather than snapping to one", () => {
-    const y = restY(PROFILE, 125);
-    const a = restY(PROFILE, 120);
-    const b = restY(PROFILE, 130);
-    expect(y).toBeGreaterThan(Math.min(a, b) - 1);
-    expect(y).toBeLessThan(Math.max(a, b) + 1);
-  });
-
-  it("throws rather than silently returning a wrong cup height off the ends", () => {
-    expect(() => restY(PROFILE, 900)).toThrow();
-  });
-});
-
 /**
- * The pocket is the whole reason a side-view hole feels like skee-ball rather
- * than golf, and the property that makes it one is asymmetric: an arc drops
- * in, a ground ball does not. Both halves matter — a pocket that accepted
- * rollers would just be a cup, and one that rejected arcs too would be
- * unplayable.
+ * The banked barrier every top-down room is routed around. Its one property is
+ * the thickness: a wall that pinches somewhere along its length is a wall a
+ * fast ball tunnels through, and the offset is where that would go wrong.
  */
-describe("pocket", () => {
-  const p = pocket(400, 210, 270, {});
-  const hole: Hole = {
-    name: "pocket rig",
-    idea: "test fixture",
-    par: 3,
-    width: 560,
-    height: 270,
-    start: [60, 207],
-    cup: p.cup,
-    terrain: [
-      // A long flat approach feeding the pocket from the left, so a rolling
-      // ball genuinely arrives at the lip with speed.
-      platform(0, 340, 210, 270),
-      ...p.terrain,
-    ],
-  };
+describe("thickCurve", () => {
+  const HALF = 9;
+  const wall = thickCurve([[0, 100], [80, 60], [160, 90], [240, 40]], HALF);
 
-  it("puts the cup at rest height on the well floor", () => {
-    expect(p.cup[0]).toBe(400);
-    expect(p.cup[1]).toBe(210 + 20 - BALL_RADIUS);
-  });
-
-  it("rejects a ball rolled flat along the ground, at any speed", () => {
-    for (let k = 2; k <= 10; k++) {
-      const r = simulateShot(createGame(hole), { angle: 0, power: (MAX_POWER * k) / 10 });
-      expect(r.state, `flat roll at power ${k}/10 should not drop in`).not.toBe("holed");
+  it("returns the two offsets as one closed loop, near enough to constant width", () => {
+    expect(wall.length % 2).toBe(0);
+    const half = wall.length / 2;
+    for (let i = 0; i < half; i++) {
+      // The right side is stored reversed, so it pairs from the far end back.
+      const a = wall[i];
+      const b = wall[wall.length - 1 - i];
+      expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeCloseTo(HALF * 2, 6);
     }
-  });
-
-  it("accepts an arc that comes down through the mouth", () => {
-    let holed = 0;
-    for (let a = 0; a < 90; a++) {
-      for (let k = 4; k <= 10; k++) {
-        const r = simulateShot(createGame(hole), {
-          angle: -(a / 90) * (Math.PI / 2),
-          power: (MAX_POWER * k) / 10,
-        });
-        if (r.state === "holed") holed += 1;
-      }
-    }
-    expect(holed).toBeGreaterThan(0);
   });
 });

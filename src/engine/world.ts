@@ -7,9 +7,9 @@
  * Matter.js bodies.
  */
 
-import { ACCEL_SCALE, decel } from "./units";
+import { decel } from "./units";
 
-export type MaterialId = "green" | "rough" | "sand" | "ice" | "board" | "rubber" | "fence";
+export type MaterialId = "green" | "rough" | "sand" | "ice" | "board" | "rubber";
 
 /**
  * A surface, in Matter.js's own terms — these are body options, passed
@@ -21,8 +21,8 @@ export type MaterialId = "green" | "rough" | "sand" | "ice" | "board" | "rubber"
  *   `max(...)`. So the ball is built with `friction: 1, restitution: 0` and
  *   every contact takes its character entirely from the surface it hits.
  * - A Matter circle rolling on a plane has no rolling resistance — with pure
- *   Coulomb friction it rolls forever. `rollingFriction` below is what actually
- *   stops the ball; see `lieDrag` and its use in `game.ts`.
+ *   Coulomb friction it rolls forever. `rollingDecel` below is what actually
+ *   stops the ball; see `applyForces` in `game.ts`.
  */
 export interface Material {
   /** Matter `restitution`. 0 = dead, 1 = perfectly elastic. */
@@ -35,11 +35,8 @@ export interface Material {
    * Rolling resistance, as a **constant deceleration in world units/sec²**
    * applied to the ball while this material is under it.
    *
-   * This is the whole reason the ball ever stops. In side-view it applies only
-   * while in contact — an airborne ball gets `AIR_DRAG` instead, so an arc
-   * stays near-ballistic and holes keep their carry. In top-down it is the
-   * floor, applied every step because the ball is always on one. One mechanism,
-   * both perspectives.
+   * This is the whole reason the ball ever stops, and it is applied every step:
+   * a hole names a `floor`, so the ball is always on one.
    *
    * **Constant, not proportional to speed**, and that is the whole feel of the
    * game. Exponential damping (Matter's `frictionAir`, which this used to be)
@@ -76,13 +73,10 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // were re-cut around it (`top-down.ts`) and four pars moved. `friction` came
   // down with it — 0.08 scrubbed more off a shallow graze than cloth should.
   //
-  // `restitution` is a *side-view* number and only that: it is what a landing
-  // does, and a top-down hole never touches its floor as a collider. 0.15 turf,
-  // not 0.3: once restitution reached the solver at all (`applyMaterial` in
-  // bodies.ts) a full launch on flat ground finished 592 units out instead of
-  // 479, which is the sort of reach that quietly turns a two-arc side hole into
-  // a one-arc one. 0.15 lands at 527 — a landing that hops, on a course still
-  // sized to the arcs it was drawn for.
+  // `restitution` and `friction` here are what green does as a *wall*: a floor
+  // is never a collider, so a hole that only ever puts green under the ball
+  // reads none of them. They are kept honest against the rest of the table so a
+  // grassy bank, the day someone authors one, plays softer than a rail.
   green: { restitution: 0.15, friction: 0.05, frictionStatic: 0.6, rollingDecel: decel(300) },
   // Rough is the middle of the range green and sand leave empty, and it is a
   // hole-design tool rather than a hazard: ~237 units of carry against green's
@@ -115,13 +109,6 @@ export const MATERIALS: Record<MaterialId, Material> = {
   // Bumpers, placed deliberately: these return the ball's line instead of
   // grabbing it, and are meant to read as special against the rails.
   rubber: { restitution: 0.9, friction: 0.03, frictionStatic: 0.3, rollingDecel: decel(340) },
-  // The edge of the world in a side-view hole (`sides` in shape.ts). Not a rail:
-  // its whole job is to stop the ball leaving, and it should read as the end of
-  // the room rather than as something to play off. Deliberately dead, because a
-  // live wall at the far end of a side-view hole is a backboard behind the cup —
-  // the trap DESIGN.md names — and it turned the opener into a 47% ace off a
-  // full-power shot the moment `board` restitution started reaching the solver.
-  fence: { restitution: 0.05, friction: 0.3, frictionStatic: 0.5, rollingDecel: decel(375) },
 };
 
 export interface Terrain {
@@ -131,15 +118,14 @@ export interface Terrain {
 }
 
 /**
- * A region that overrides gravity and/or floor material while the ball's
- * centre is inside it. Checked in array order, first match wins, so authoring
- * order doubles as z-order for overlapping zones.
+ * A region that overrides the floor material while the ball's centre is inside
+ * it — a bunker, an ice shelf, a band of rough. Checked in array order, first
+ * match wins, so authoring order doubles as z-order for overlapping zones.
  */
 export interface Zone {
   /** Closed polygon; interior test only, never a collider. */
   points: readonly (readonly [number, number])[];
-  gravity?: readonly [number, number];
-  floor?: MaterialId;
+  floor: MaterialId;
 }
 
 /** A sub-cup: banks the ball's rest/reset position without ending the hole. */
@@ -171,29 +157,18 @@ export interface Hole {
   cup: readonly [number, number];
   terrain: readonly Terrain[];
   /**
-   * Perspective, expressed as physics rather than as a mode flag.
+   * The surface the ball rolls across everywhere in this hole.
    *
-   * Side-view holes fall (the default). Top-down holes set gravity to zero and
-   * name a `floor` material instead — the ball is then always in contact with
-   * the ground, so that material's `rollingFriction` is what slows it down.
-   * One engine serves both; see DESIGN.md "Two perspectives".
+   * The game is seen from above and there is no gravity, so the ball is always
+   * on the floor and never in the air: this material's `rollingDecel` is the
+   * only thing that slows it down, and `terrain` is walls rather than ground.
    */
-  gravity?: readonly [number, number];
-  /** Set for top-down holes: the surface the ball rolls across everywhere. */
-  floor?: MaterialId;
-  /** Regions that override gravity/floor locally. See `Zone`. */
+  floor: MaterialId;
+  /** Regions that override the floor locally. See `Zone`. */
   zones?: readonly Zone[];
   checkpoints?: readonly Checkpoint[];
   hazards?: readonly Hazard[];
 }
-
-/**
- * Side-view gravity, in world units per second squared. The game is skee-ball,
- * not golf, so a launch should arc across most of a hole rather than pitch and
- * roll — a max shot lobs ~104 units high and carries ~416, about one screen,
- * and holes are sized to one or two of those. Top-down holes set `[0, 0]`.
- */
-export const DEFAULT_GRAVITY: readonly [number, number] = [0, 700 * ACCEL_SCALE];
 
 /** Ray-casting point-in-polygon test, for the zone and material lookups. */
 export function pointInPolygon(px: number, py: number, points: readonly (readonly [number, number])[]): boolean {
@@ -217,35 +192,6 @@ export function zoneAt(hole: Hole, x: number, y: number): Zone | undefined {
     if (pointInPolygon(x, y, hole.zones[i].points)) return hole.zones[i];
   }
   return undefined;
-}
-
-/**
- * The material of the terrain body under a point.
- *
- * Content authors a patch — a bunker, an ice sheet — as a polygon laid *on top
- * of* the fairway slab, sharing its top edge exactly. Later polygons win,
- * matching the renderer's painter's order: the patch you can see on top is the
- * one you feel. This is a lookup for rendering and for the *lie* a shot is
- * played from; collision itself reads the material off the body that was hit.
- */
-export function terrainMaterialAt(
-  hole: Hole,
-  x: number,
-  y: number,
-  fallback: MaterialId,
-): MaterialId {
-  let found = fallback;
-  for (let i = 0; i < hole.terrain.length; i++) {
-    if (pointInPolygon(x, y, hole.terrain[i].points)) found = hole.terrain[i].material;
-  }
-  return found;
-}
-
-/** A hole is top-down if the cup sits under a floor, whether hole-wide or a local zone. */
-export function isTopDown(hole: Hole): boolean {
-  if (hole.floor !== undefined) return true;
-  const z = zoneAt(hole, hole.cup[0], hole.cup[1]);
-  return z?.floor !== undefined;
 }
 
 /** A recorded shot. This is the entire payload a ghost putt needs. */

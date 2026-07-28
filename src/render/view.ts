@@ -54,22 +54,32 @@ export function setViewSize(size: ViewSize): void {
 }
 
 /**
+ * World-to-screen scale that fits the entire hole on screen, with a little
+ * margin so the outermost wall isn't flush against the bezel. Never zooms *in*
+ * past 1: a hole smaller than the viewport is already fully visible.
+ *
+ * A hole is a room you play whole — the camera never chases the ball into it —
+ * so this is the zoom the game runs at, not a mode it opens.
+ */
+export function overviewZoom(hole: { width: number; height: number }): number {
+  const fit = Math.min(VIEW.w / hole.width, VIEW.h / hole.height) * 0.94;
+  return fit < 1 ? fit : 1;
+}
+
+/**
  * How far past a hole's edge the camera may push, as a fraction of the
- * viewport. Clamping hard at the boundary shoved the ball into the corner of
- * the screen whenever you played near a wall — exactly when you most want to
- * see where the shot is going, and on a phone exactly where your thumb is.
- * Overscanning shows a strip of backdrop instead, which the renderer already
- * draws for any hole shorter than the viewport.
+ * viewport. Only reachable on a hole too big to fit on screen even zoomed out;
+ * clamping hard at the boundary there shoves the ball into the corner of the
+ * screen, which on a phone is exactly where your thumb is.
  */
 export const OVERSCAN = 0.18;
 
 /**
  * Camera position on one axis: follow the ball, clamped inside the hole plus
  * an overscan margin — except when the hole is smaller than the viewport on
- * this axis, where it's centred instead. Portrait makes that the common case
- * (most side-view holes are 270 tall against a ~530-tall viewport), and
- * pinning such a hole to the top edge would leave all the dead space under the
- * player's thumb.
+ * this axis, where it's centred instead. At `overviewZoom` that is the usual
+ * case, and pinning a hole to the top-left corner would leave all the dead
+ * space under the player's thumb.
  */
 export function cameraAxis(ballPos: number, worldSize: number, viewSize: number): number {
   if (worldSize <= viewSize) return (worldSize - viewSize) / 2;

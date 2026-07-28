@@ -64,8 +64,11 @@ export interface BestRun {
  * v13: the cup went generous rather than merely fixed — capture's roll-left
  *     budget 50 -> 200, the mouth 10 -> 14, the magnet 1300 -> 2000. A putt
  *     that ran hot should drop, not lip out.
+ * v14: the side-view course removed outright. Its holes no longer exist, and
+ *     the top-down ones now play a single-perspective camera, so anything
+ *     recorded before this is against a game that isn't here any more.
  */
-const BEST_PREFIX = "megagolf:best:v13:";
+const BEST_PREFIX = "megagolf:best:v14:";
 
 /** Storage key for a hole's best run. Exported so tests can't drift from it. */
 export function bestKey(holeName: string): string {

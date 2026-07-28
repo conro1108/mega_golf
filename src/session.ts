@@ -2,11 +2,11 @@
  * The play surface: canvas sizing, pointer input, camera, and the render loop.
  *
  * This is deliberately *not* React. Matter's `Runner` drives physics on its own
- * clock and the camera eases toward the ball every frame — sixty state updates
- * a second, none of which any component wants to re-render on. So React owns
- * the shell (which screen you're on, the scorecard, the HUD numbers) and this
- * owns the frame, with `onSnapshot` as the narrow bridge between them: it fires
- * only when a value the HUD actually shows has changed.
+ * clock and the frame redraws whatever it did — sixty updates a second, none of
+ * which any component wants to re-render on. So React owns the shell (which
+ * screen you're on, the scorecard, the HUD numbers) and this owns the frame,
+ * with `onSnapshot` as the narrow bridge between them: it fires only when a
+ * value the HUD actually shows has changed.
  */
 
 import {
@@ -19,10 +19,9 @@ import {
   strike,
   type Game,
 } from "./engine/game";
-import { isTopDown, type Hole, type MaterialId, type Shot } from "./engine/world";
+import type { Hole, MaterialId, Shot } from "./engine/world";
 import { draw, drawAim, SINK_FRAMES } from "./render/draw";
-import { VIEW, cameraAxis, fitCanvas } from "./render/view";
-import { drawMinimap, minimapHitTest, overviewZoom } from "./render/minimap";
+import { VIEW, cameraAxis, fitCanvas, overviewZoom } from "./render/view";
 
 const MAX_DRAG = 70;
 /** Minimum drag to register as a shot at all — small enough to allow a real gentle tap-in. */
@@ -33,7 +32,7 @@ export interface Snapshot {
   strokes: number;
   holed: boolean;
   /** The lie the next shot plays from; a sand lie caps power. */
-  lie: MaterialId | undefined;
+  lie: MaterialId;
 }
 
 export interface SessionHooks {
@@ -50,12 +49,10 @@ export class PlaySession {
   private scale = 1;
   private camX = 0;
   private camY = 0;
+  // A hole is read as a room rather than chased into with a follow camera: the
+  // whole floor is on screen for the entire hole, so the zoom is whatever fits
+  // it and the camera only moves on a hole too big to fit at all.
   private zoom = 1;
-  private overview = false;
-  // Top-down holes are read as a room, not chased into with a follow camera:
-  // the whole floor is on screen for the entire hole, permanently in the
-  // "overview" the side course only opens on a tap of the minimap.
-  private topDown = false;
 
   private dragging = false;
   private dragStart = { x: 0, y: 0 };
@@ -64,7 +61,7 @@ export class PlaySession {
 
   private holedFrames = 0;
   private reported = false;
-  private last: Snapshot = { strokes: 0, holed: false, lie: undefined };
+  private last: Snapshot = { strokes: 0, holed: false, lie: "green" };
   private raf = 0;
 
   constructor(
@@ -113,9 +110,7 @@ export class PlaySession {
     this.shots = [];
     this.holedFrames = 0;
     this.reported = false;
-    this.topDown = isTopDown(hole);
-    this.overview = this.topDown;
-    this.zoom = this.topDown ? overviewZoom(hole) : 1;
+    this.zoom = overviewZoom(hole);
     this.dragging = false;
     this.aimPower = 0;
     this.updateCamera(true);
@@ -157,15 +152,20 @@ export class PlaySession {
     const prevH = VIEW.h;
     this.scale = fitCanvas(this.canvas, this.ctx);
     // Mobile browsers fire `resize` every time the URL bar collapses; snapping
-    // the camera on each of those would be a visible lurch mid-shot.
-    if (this.game && (VIEW.w !== prevW || VIEW.h !== prevH)) this.updateCamera(true);
+    // the camera on each of those would be a visible lurch mid-shot. The zoom
+    // has to be recomputed with it: the viewport took a new shape, so what
+    // fits the hole changed.
+    if (this.game && (VIEW.w !== prevW || VIEW.h !== prevH)) {
+      this.zoom = overviewZoom(this.game.hole);
+      this.updateCamera(true);
+    }
   };
 
   private updateCamera(snap: boolean): void {
     if (!this.game) return;
     const p = this.game.ball.position;
-    // Zoomed out, one screen covers `VIEW.w / zoom` world units — the camera
-    // has to clamp against that, or the overview pins itself to a corner.
+    // At this zoom one screen covers `VIEW.w / zoom` world units — the camera
+    // has to clamp against that, or a hole that fits pins itself to a corner.
     const targetX = cameraAxis(p.x, this.game.hole.width, VIEW.w / this.zoom);
     const targetY = cameraAxis(p.y, this.game.hole.height, VIEW.h / this.zoom);
     if (snap) {
@@ -180,24 +180,6 @@ export class PlaySession {
   private onPointerDown = (e: PointerEvent): void => {
     if (!this.game) return;
     e.preventDefault();
-    const rect = this.canvas.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / this.scale;
-    const py = (e.clientY - rect.top) / this.scale;
-
-    // Top-down never leaves its full-hole view, so a tap there is always an
-    // aim — there's no minimap to open and no overview to close.
-    if (!this.topDown) {
-      // While the overview is open the whole surface is a "close" button —
-      // there's nothing to aim at from out here.
-      if (this.overview) {
-        this.overview = false;
-        return;
-      }
-      if (minimapHitTest(this.game.hole, px, py)) {
-        this.overview = true;
-        return;
-      }
-    }
     if (this.game.state !== "resting") return;
     this.dragging = true;
     this.dragStart = { x: e.clientX, y: e.clientY };
@@ -230,12 +212,6 @@ export class PlaySession {
     this.publish();
   };
 
-  /** Keyboard shortcuts the shell forwards while a hole is open. Top-down has no toggle to flip. */
-  toggleOverview(): void {
-    if (this.topDown) return;
-    this.overview = !this.overview;
-  }
-
   private advanceGhost(): void {
     const g = this.ghost;
     if (!g) return;
@@ -252,9 +228,6 @@ export class PlaySession {
 
     this.advanceGhost();
 
-    const tz = this.topDown || this.overview ? overviewZoom(game.hole) : 1;
-    this.zoom += (tz - this.zoom) * 0.2;
-    if (Math.abs(tz - this.zoom) < 0.002) this.zoom = tz;
     this.updateCamera(false);
 
     if (game.state === "holed") {
@@ -287,7 +260,5 @@ export class PlaySession {
         this.zoom,
       );
     }
-    // No corner map on a hole that's already shown whole.
-    if (!this.topDown) drawMinimap(this.ctx, game, this.camX, this.camY, this.zoom, this.overview);
   };
 }

@@ -26,14 +26,14 @@ import {
   stepGame,
   MAX_POWER,
 } from "../engine/game";
-import { ALL_HOLES } from "../holes";
+import { HOLES } from "../holes";
 import { bestLine, HUMAN, rng, shake } from "./bot";
 
 /** Noisy attempts used to score the line. */
 const TRIALS = 300;
 
 const want = process.argv[2]?.toLowerCase();
-const holes = want ? ALL_HOLES.filter((h) => h.name.toLowerCase().includes(want)) : ALL_HOLES;
+const holes = want ? HOLES.filter((h) => h.name.toLowerCase().includes(want)) : HOLES;
 
 for (const hole of holes) {
   const line = bestLine(hole);

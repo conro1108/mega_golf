@@ -83,8 +83,8 @@ describe("cameraAxis", () => {
   });
 
   it("centres the hole itself when it is smaller than the viewport", () => {
-    // A 270-tall side-view hole on a 530-tall portrait viewport: the camera
-    // ignores the ball entirely and hangs the fairway in the middle.
+    // A 270-tall hole on a 530-tall portrait viewport: the camera ignores the
+    // ball entirely and hangs the room in the middle.
     expect(cameraAxis(40, 270, 530)).toBe(-130);
     expect(cameraAxis(200, 270, 530)).toBe(-130);
   });

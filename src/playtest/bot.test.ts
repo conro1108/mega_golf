@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { ALL_HOLES } from "../holes";
+import { HOLES } from "../holes";
 import { HUMAN, playHole, rng, shake, STEADY } from "./bot";
 import { navDistance, navField, UNREACHABLE } from "./nav";
 import { MAX_POWER } from "../engine/game";
@@ -56,7 +56,6 @@ describe("distance by road", () => {
     par: 3,
     width: 300,
     height: 200,
-    gravity: [0, 0],
     floor: "green",
     start: [40, 100],
     cup: [260, 100],
@@ -78,7 +77,7 @@ describe("distance by road", () => {
   });
 
   it("gives every hole's tee a route to its cup", () => {
-    for (const hole of ALL_HOLES) {
+    for (const hole of HOLES) {
       const d = navDistance(navField(hole), hole.start[0], hole.start[1]);
       expect(d, `${hole.name}: the cup is walled off from the tee`).toBeLessThan(UNREACHABLE);
     }
@@ -95,7 +94,7 @@ describe("distance by road", () => {
  * about probability, and the property worth pinning is about the hole.
  */
 describe("every hole can be finished", () => {
-  it.each(ALL_HOLES.map((h) => [h.name, h] as const))("%s", (name, hole) => {
+  it.each(HOLES.map((h) => [h.name, h] as const))("%s", (name, hole) => {
     const attempt = playHole(hole, { hands: STEADY, style: "bold", seed: 5 });
     expect(attempt.holed, `${name} never holed out`).toBe(true);
     expect(attempt.strokes, `${name} took ${attempt.strokes} against par ${hole.par}`)

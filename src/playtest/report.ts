@@ -20,7 +20,7 @@
  * comparison, and it isn't the one printed.
  */
 
-import { COURSES } from "../holes";
+import { HOLES } from "../holes";
 import { rateHole, type Rating } from "./bot";
 
 const RUNS = Number(process.env.RUNS ?? 12);
@@ -46,14 +46,11 @@ function row(name: string, par: number, careful: Rating, bold: Rating): string {
   ].join("  ");
 }
 
-for (const course of COURSES) {
-  console.log(`\n== ${course.name} ==`);
-  for (const hole of course.holes) {
-    const careful = rateHole(hole, "careful", RUNS);
-    const bold = rateHole(hole, "bold", RUNS);
-    console.log(row(hole.name, hole.par, careful, bold));
-    console.log(
-      `${"".padEnd(18)}  careful ${careful.scores.join(",")}   bold ${bold.scores.join(",")}`,
-    );
-  }
+for (const hole of HOLES) {
+  const careful = rateHole(hole, "careful", RUNS);
+  const bold = rateHole(hole, "bold", RUNS);
+  console.log(row(hole.name, hole.par, careful, bold));
+  console.log(
+    `${"".padEnd(18)}  careful ${careful.scores.join(",")}   bold ${bold.scores.join(",")}`,
+  );
 }

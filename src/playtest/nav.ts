@@ -11,10 +11,6 @@
  * space, and read the distance field back. It is not a plan — the bot still
  * finds its actual shots by simulating them — it is only an honest answer to
  * "is this position closer to the hole than that one?".
- *
- * Side-view holes get the same treatment. Open space there is *air*, so the
- * field is nearly Euclidean over open country, which is right, and correctly
- * refuses to route through the wall on Needle's Eye, which is the point.
  */
 
 import { pointInPolygon, type Hole } from "../engine/world";

@@ -6,8 +6,9 @@
  * pinning them would only produce a test that fails for no reason. What is
  * worth pinning is everything a fixture was really protecting: that the world
  * <-> Matter unit bridge is right (a shot launches at the speed it was asked
- * for, gravity accelerates at the rate the hole authored), that materials stay
- * ordered against each other, and that each rule fires when it should.
+ * for, and a surface stops it where its rolling resistance says), that
+ * materials stay ordered against each other, and that each rule fires when it
+ * should.
  */
 
 import { describe, expect, it } from "vitest";
@@ -23,9 +24,9 @@ import {
   SAND_POWER_SCALE,
 } from "./game";
 import { STEP_HZ, speedOf } from "./units";
-import type { Hole, MaterialId } from "./world";
+import { MATERIALS, type Hole, type MaterialId } from "./world";
 
-/** A bare hole with nothing in it but a floor rule, for measuring. */
+/** A bare hole with nothing in it but a floor, for measuring. */
 function room(over: Partial<Hole> = {}): Hole {
   return {
     name: "test",
@@ -33,6 +34,7 @@ function room(over: Partial<Hole> = {}): Hole {
     par: 3,
     width: 4000,
     height: 4000,
+    floor: "green",
     start: [50, 50],
     // Parked far away so the cup's capture never interferes with a measurement.
     cup: [3900, 3900],
@@ -41,9 +43,9 @@ function room(over: Partial<Hole> = {}): Hole {
   };
 }
 
-/** A top-down room whose whole floor is one material. */
+/** A room whose whole floor is one material, with room to run across it. */
 function floorRoom(floor: MaterialId): Hole {
-  return room({ gravity: [0, 0], floor, start: [50, 2000], cup: [3900, 100] });
+  return room({ floor, start: [50, 2000], cup: [3900, 100] });
 }
 
 describe("world units", () => {
@@ -56,22 +58,25 @@ describe("world units", () => {
     expect(speedOf(game.ball.velocity)).toBeCloseTo(400, 0);
   });
 
-  it("falls at the hole's authored gravity", () => {
-    // 700 units/sec² for a quarter second is 175 units/sec, less a little air
-    // drag on a ball touching nothing. In steps rather than ticks, because a
-    // hole authors gravity in units/sec² and STEP_HZ moves with TEMPO.
-    const game = createGame(room({ gravity: [0, 700] }));
-    placeBall(game, 2000, 100);
+  it("slows at exactly the surface's authored deceleration", () => {
+    // Green sheds `rollingDecel` units/sec of speed every second, and nothing
+    // else touches a ball crossing open floor. In steps rather than ticks,
+    // because a surface authors its decel in units/sec² and STEP_HZ moves with
+    // TEMPO.
+    const game = createGame(floorRoom("green"));
+    strike(game, { angle: 0, power: 400 });
     for (let i = 0; i < STEP_HZ / 4; i++) stepGame(game);
-    expect(speedOf(game.ball.velocity)).toBeGreaterThan(170);
-    expect(speedOf(game.ball.velocity)).toBeLessThan(178);
+    const expected = 400 - MATERIALS.green.rollingDecel / 4;
+    expect(speedOf(game.ball.velocity)).toBeGreaterThan(expected - 6);
+    expect(speedOf(game.ball.velocity)).toBeLessThan(expected + 6);
   });
 
-  it("does not fall at all in a top-down hole", () => {
+  it("has no down to fall in: the ball stays where it is put", () => {
     const game = createGame(floorRoom("green"));
     placeBall(game, 2000, 2000);
     for (let i = 0; i < 60; i++) stepGame(game);
     expect(game.ball.position.y).toBeCloseTo(2000, 4);
+    expect(game.ball.position.x).toBeCloseTo(2000, 4);
   });
 });
 
@@ -98,8 +103,8 @@ describe("materials", () => {
 
   it("gives green roughly the carry its rolling resistance predicts", () => {
     // A constant deceleration a stops a launch of speed v after v²/2a — ~648
-    // units for green at the current GLIDE. Every top-down hole is sized
-    // against that number, so drift here silently re-tunes all of them.
+    // units for green at the current GLIDE. Every hole is sized against that
+    // number, so drift here silently re-tunes all of them.
     expect(carry("green")).toBeGreaterThan(560);
     expect(carry("green")).toBeLessThan(740);
   });
@@ -233,9 +238,10 @@ describe("hazards and bounds", () => {
   });
 
   it("treats leaving the world the same way", () => {
-    const hole = room({ gravity: [0, 700], width: 400, height: 400, start: [200, 100] });
+    // No rails on this room, so a shot at the edge simply runs off it.
+    const hole = room({ floor: "ice", width: 400, height: 400, start: [200, 100] });
     const game = createGame(hole);
-    const r = simulateShot(game, { angle: Math.PI / 2, power: MAX_POWER * 0.74 });
+    const r = simulateShot(game, { angle: Math.PI / 2, power: MAX_POWER });
     expect(r.strokes).toBe(2);
     expect(game.ball.position.y).toBeCloseTo(100, 4);
   });
