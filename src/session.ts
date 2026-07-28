@@ -21,7 +21,7 @@ import {
 } from "./engine/game";
 import type { Hole, MaterialId, Shot } from "./engine/world";
 import { draw, drawAim, SINK_FRAMES } from "./render/draw";
-import { VIEW, cameraAxis, fitCanvas, overviewZoom } from "./render/view";
+import { VIEW, cameraAxis, cameraFocus, fitCanvas, overviewZoom, wholeHoleZoom } from "./render/view";
 
 const MAX_DRAG = 70;
 /** Minimum drag to register as a shot at all — small enough to allow a real gentle tap-in. */
@@ -49,10 +49,20 @@ export class PlaySession {
   private scale = 1;
   private camX = 0;
   private camY = 0;
-  // A hole is read as a room rather than chased into with a follow camera: the
-  // whole floor is on screen for the entire hole, so the zoom is whatever fits
-  // it and the camera only moves on a hole too big to fit at all.
+  // A hole is read as a room rather than chased into with a follow camera, so
+  // the zoom is whatever fits it — down to the legibility floor in `view.ts`,
+  // past which it stops zooming out and the camera starts moving instead.
   private zoom = 1;
+  /** The zoom the ball is watched at: `overviewZoom`, this screen, this hole. */
+  private playZoom = 1;
+  /**
+   * The zoom the *shot* is aimed at. On a screen big enough to hold the hole
+   * these are the same number and nothing moves. Where they aren't, pulling
+   * back pulls the camera out to the whole room and releasing settles it back
+   * in: a shot is chosen against the layout and watched up close, and neither
+   * half has to be given up to fix the other.
+   */
+  private aimZoom = 1;
 
   private dragging = false;
   private dragStart = { x: 0, y: 0 };
@@ -110,7 +120,8 @@ export class PlaySession {
     this.shots = [];
     this.holedFrames = 0;
     this.reported = false;
-    this.zoom = overviewZoom(hole);
+    this.setZooms(hole);
+    this.zoom = this.playZoom;
     this.dragging = false;
     this.aimPower = 0;
     this.updateCamera(true);
@@ -156,18 +167,27 @@ export class PlaySession {
     // has to be recomputed with it: the viewport took a new shape, so what
     // fits the hole changed.
     if (this.game && (VIEW.w !== prevW || VIEW.h !== prevH)) {
-      this.zoom = overviewZoom(this.game.hole);
+      this.setZooms(this.game.hole);
+      this.zoom = this.dragging ? this.aimZoom : this.playZoom;
       this.updateCamera(true);
     }
   };
 
+  private setZooms(hole: Hole): void {
+    this.playZoom = overviewZoom(hole, this.scale);
+    this.aimZoom = wholeHoleZoom(hole);
+  }
+
   private updateCamera(snap: boolean): void {
     if (!this.game) return;
     const p = this.game.ball.position;
+    const [cupX, cupY] = this.game.hole.cup;
     // At this zoom one screen covers `VIEW.w / zoom` world units — the camera
     // has to clamp against that, or a hole that fits pins itself to a corner.
-    const targetX = cameraAxis(p.x, this.game.hole.width, VIEW.w / this.zoom);
-    const targetY = cameraAxis(p.y, this.game.hole.height, VIEW.h / this.zoom);
+    const spanX = VIEW.w / this.zoom;
+    const spanY = VIEW.h / this.zoom;
+    const targetX = cameraAxis(cameraFocus(p.x, cupX, spanX), this.game.hole.width, spanX);
+    const targetY = cameraAxis(cameraFocus(p.y, cupY, spanY), this.game.hole.height, spanY);
     if (snap) {
       this.camX = targetX;
       this.camY = targetY;
@@ -227,6 +247,12 @@ export class PlaySession {
     if (!game) return;
 
     this.advanceGhost();
+
+    // Ease between the aiming and watching zooms rather than cutting: a cut
+    // costs you the moment you'd use to re-find the ball.
+    const wanted = this.dragging ? this.aimZoom : this.playZoom;
+    this.zoom += (wanted - this.zoom) * 0.16;
+    if (Math.abs(wanted - this.zoom) < 0.002) this.zoom = wanted;
 
     this.updateCamera(false);
 

@@ -161,11 +161,22 @@ scorecard rivalry to concentrate.
 
 ## Pixel art notes
 
-- Low-res canvas scaled up to fill the screen; the camera follows the ball
-  with soft leading. The buffer takes the window's aspect ratio at a constant
-  pixel budget (480×270 landscape, ~245×530 on a portrait phone), so the game
-  plays either way up rather than demanding a rotate. A hole smaller than the
-  viewport on an axis is centred on it.
+- The buffer takes the window's aspect ratio at a constant pixel budget
+  (480×270 landscape, ~260×500 on a portrait phone), so the game plays either
+  way up rather than demanding a rotate. A hole smaller than the viewport on an
+  axis is centred on it.
+- **Read the room, watch the ball.** A hole is a layout you read like a map, so
+  the default is the whole hole on screen — but only while that stays legible.
+  Legibility is a property of the *screen*, not the hole: a wide hole fits a
+  laptop window fine and fits a phone at a zoom that leaves the ball two pixels
+  across, which was the game unplayable on the thing it's built for. So the
+  zoom floor is a minimum on-screen ball size in CSS pixels, and a hole that
+  can't clear it fills the axis it can and pans the other, camera following the
+  ball with soft leading, biased toward the cup.
+- That leaves "what am I aiming at", which two things answer: **pulling back to
+  aim pulls the camera out to the whole hole** and releasing eases it back in,
+  and the **cup always wears a marker** — a pulsing ring where it's visible, an
+  arrow at the bezel pointing at it where it isn't.
 - Terrain as floor-plan tiles with walls reading as short vertical faces; the
   ball gets the juice budget — trail, squash on impact, hitstop on hard
   bounces, screen shake on the ace, big chunky stroke counter.

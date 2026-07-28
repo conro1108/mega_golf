@@ -10,6 +10,8 @@
  * the simulation; it only decides what's on screen.
  */
 
+import { BALL_RADIUS } from "../engine/bodies";
+
 export const BASE_W = 480;
 export const BASE_H = 270;
 
@@ -54,16 +56,51 @@ export function setViewSize(size: ViewSize): void {
 }
 
 /**
+ * The zoom that puts the entire hole on screen, whatever that costs in size.
+ * On a screen where that's legible it is the zoom the game plays at; where it
+ * isn't, it's still the zoom you *aim* from — see `session.ts`.
+ */
+export function wholeHoleZoom(hole: { width: number; height: number }): number {
+  return Math.min(1, (VIEW.w / hole.width) * 0.94, (VIEW.h / hole.height) * 0.94);
+}
+
+/**
+ * How small the ball is allowed to get on screen, as a radius in CSS pixels.
+ *
+ * "Show the whole room" is only worth anything while the room is still
+ * legible, and whether it is depends on the *screen*, not on the hole: a
+ * 840x270 hole fits comfortably in a desktop window and squeezes into a
+ * portrait phone at 0.29 zoom, where the ball is two device pixels across and
+ * the cup is three. Sizing the floor in CSS pixels — which are roughly a fixed
+ * physical size on any device — is what lets a laptop keep the whole hole
+ * while a phone zooms in and scrolls instead. Six pixels of ball is about
+ * where a white dot stops reading as a golf ball.
+ */
+export const MIN_BALL_PX = 3;
+
+/**
  * World-to-screen scale that fits the entire hole on screen, with a little
  * margin so the outermost wall isn't flush against the bezel. Never zooms *in*
- * past 1: a hole smaller than the viewport is already fully visible.
+ * past 1: a hole smaller than the viewport is already fully visible. Never out
+ * past the point where the ball shrinks below `MIN_BALL_PX` — there the camera
+ * follows instead, because half a hole you can read beats a whole one you
+ * can't see.
  *
- * A hole is a room you play whole — the camera never chases the ball into it —
- * so this is the zoom the game runs at, not a mode it opens.
+ * `pxPerUnit` is the CSS-pixels-per-view-unit factor `fitCanvas` returns.
  */
-export function overviewZoom(hole: { width: number; height: number }): number {
-  const fit = Math.min(VIEW.w / hole.width, VIEW.h / hole.height) * 0.94;
-  return fit < 1 ? fit : 1;
+export function overviewZoom(hole: { width: number; height: number }, pxPerUnit = 1): number {
+  // A little margin so the outermost wall isn't flush against the bezel.
+  const fitW = (VIEW.w / hole.width) * 0.94;
+  const fitH = (VIEW.h / hole.height) * 0.94;
+  const floor = Math.min(1, MIN_BALL_PX / (BALL_RADIUS * pxPerUnit));
+  const whole = wholeHoleZoom(hole);
+  if (whole >= floor) return whole;
+  // Too big to show whole and stay legible. Zooming to the floor and panning
+  // both ways would be the timid answer, and on a phone it wastes the screen:
+  // a 840x270 hole in a tall viewport already has room to spare vertically, so
+  // half the display ends up background. Fill the axis that *can* be filled and
+  // pan only the other one.
+  return Math.min(1, Math.max(fitW, fitH, floor));
 }
 
 /**
@@ -81,13 +118,34 @@ export const OVERSCAN = 0.18;
  * case, and pinning a hole to the top-left corner would leave all the dead
  * space under the player's thumb.
  */
-export function cameraAxis(ballPos: number, worldSize: number, viewSize: number): number {
+export function cameraAxis(focus: number, worldSize: number, viewSize: number): number {
   if (worldSize <= viewSize) return (worldSize - viewSize) / 2;
   const pad = viewSize * OVERSCAN;
-  const target = ballPos - viewSize / 2;
+  const target = focus - viewSize / 2;
   const lo = -pad;
   const hi = worldSize - viewSize + pad;
   return target < lo ? lo : target > hi ? hi : target;
+}
+
+/**
+ * How far the frame leans off the ball and toward the cup, and the cap on that
+ * lean as a fraction of the visible span.
+ *
+ * A hole too big to fit is a hole where "what am I aiming at" is the question
+ * the screen has to answer, so the camera doesn't sit dead on the ball: it
+ * gives the side the cup is on more room. Capped, because on a mega hole the
+ * cup is far enough away that following it properly would push the ball off
+ * screen — the cap keeps the ball comfortably inside the frame (0.5 − LEAD_MAX
+ * of a span in from the edge) and lets the marker in `draw.ts` handle the rest.
+ */
+export const LEAD = 0.4;
+export const LEAD_MAX = 0.22;
+
+/** The point on one axis the camera tries to centre: the ball, biased at the cup. */
+export function cameraFocus(ballPos: number, cupPos: number, viewSize: number): number {
+  const cap = viewSize * LEAD_MAX;
+  const lean = (cupPos - ballPos) * LEAD;
+  return ballPos + (lean < -cap ? -cap : lean > cap ? cap : lean);
 }
 
 /**

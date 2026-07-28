@@ -427,22 +427,84 @@ export function draw(
     ctx.fill();
   }
 
-  // Zoomed out, the ball and the cup are a pixel or two across and impossible
-  // to pick out of the terrain. Ring them at a constant *screen* size — hence
-  // dividing by zoom — so the overview still answers "where am I, where's the
-  // hole" at a glance.
+  // Zoomed out, the ball is a pixel or two across and impossible to pick out of
+  // the terrain. Ring it at a constant *screen* size — hence dividing by zoom —
+  // so the overview still answers "where am I" at a glance.
   if (zoom < 0.9) {
     ctx.lineWidth = 1.5 / zoom;
     ctx.strokeStyle = "#ffffff";
     ctx.beginPath();
     ctx.arc(drop.x, drop.y, 7 / zoom, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = "#f2d24b";
-    ctx.beginPath();
-    ctx.arc(cx, cy, 7 / zoom, 0, Math.PI * 2);
-    ctx.stroke();
   }
 
+  ctx.restore();
+
+  // The cup is the one thing on screen you are always asking about, so it gets
+  // a marker in *screen* space that survives both failure modes: zoomed out it
+  // is a ring you can find, and off the edge of a hole too big to fit it is an
+  // arrow at the bezel pointing at it. Outside the camera transform, so it also
+  // sits still through the screen shake.
+  drawCupMarker(ctx, (cx - camX) * zoom, (cy - camY) * zoom, juice.frame);
+}
+
+/** Inset of an edge arrow from the bezel, in view units. */
+export const MARKER_INSET = 16;
+
+export interface CupMarker {
+  x: number;
+  y: number;
+  /** Direction from the marker to the cup; only meaningful when `offScreen`. */
+  angle: number;
+  offScreen: boolean;
+}
+
+/**
+ * Where the cup marker goes, given the cup's position in screen (view) units:
+ * on the cup itself when that is visible, otherwise pinned to the nearest edge
+ * pointing at it. Pure, and exported for testing.
+ */
+export function cupMarker(sx: number, sy: number, viewW: number, viewH: number): CupMarker {
+  const clamp = (v: number, hi: number): number =>
+    v < MARKER_INSET ? MARKER_INSET : v > hi - MARKER_INSET ? hi - MARKER_INSET : v;
+  const x = clamp(sx, viewW);
+  const y = clamp(sy, viewH);
+  const offScreen = x !== sx || y !== sy;
+  return { x, y, angle: offScreen ? Math.atan2(sy - y, sx - x) : 0, offScreen };
+}
+
+function drawCupMarker(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  frame: number,
+): void {
+  const m = cupMarker(sx, sy, VIEW.w, VIEW.h);
+  // A slow breath: a static ring reads as part of the terrain art, a pulsing
+  // one reads as a target.
+  const pulse = 0.5 + 0.5 * Math.sin(frame * 0.06);
+
+  if (!m.offScreen) {
+    ctx.strokeStyle = `rgba(242, 210, 75, ${(0.45 + 0.35 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, 9 + 3 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  ctx.rotate(m.angle);
+  ctx.fillStyle = "#f2d24b";
+  ctx.globalAlpha = 0.7 + 0.3 * pulse;
+  ctx.beginPath();
+  ctx.moveTo(9, 0);
+  ctx.lineTo(-5, -6.5);
+  ctx.lineTo(-5, 6.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
   ctx.restore();
 }
 

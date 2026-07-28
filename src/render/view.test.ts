@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { BASE_H, BASE_W, MAX_DIM, MIN_DIM, OVERSCAN, cameraAxis, computeViewSize } from "./view";
+import { afterEach, describe, expect, it } from "vitest";
+import { BALL_RADIUS } from "../engine/bodies";
+import {
+  BASE_H,
+  BASE_W,
+  LEAD_MAX,
+  MAX_DIM,
+  MIN_DIM,
+  MIN_BALL_PX,
+  OVERSCAN,
+  VIEW,
+  cameraAxis,
+  cameraFocus,
+  computeViewSize,
+  overviewZoom,
+  setViewSize,
+} from "./view";
 
 describe("computeViewSize", () => {
   it("reproduces the authored 16:9 viewport on a 16:9 window", () => {
@@ -51,6 +66,76 @@ describe("computeViewSize", () => {
       expect(v.h % 2).toBe(0);
       expect(Number.isInteger(v.w)).toBe(true);
       expect(Number.isInteger(v.h)).toBe(true);
+    }
+  });
+});
+
+describe("overviewZoom", () => {
+  const wide = { width: 840, height: 270 };
+
+  /** CSS pixels per view unit, the way `fitCanvas` computes it. */
+  function pxPerUnit(winW: number, winH: number): number {
+    const v = computeViewSize(winW, winH);
+    setViewSize(v);
+    return Math.min(winW / v.w, winH / v.h);
+  }
+
+  afterEach(() => setViewSize({ w: BASE_W, h: BASE_H }));
+
+  it("shows a hole that fits whole, at its authored size", () => {
+    setViewSize({ w: BASE_W, h: BASE_H });
+    expect(overviewZoom({ width: 200, height: 100 }, 2)).toBe(1);
+  });
+
+  it("keeps the whole room on a laptop, where a fitted hole is still legible", () => {
+    const px = pxPerUnit(1400, 800);
+    const zoom = overviewZoom(wide, px);
+    expect(zoom).toBeLessThan(1);
+    expect(zoom * wide.width).toBeLessThanOrEqual(VIEW.w);
+  });
+
+  it("zooms in past the fit on a portrait phone rather than shrink the ball away", () => {
+    const px = pxPerUnit(390, 844);
+    const fit = Math.min(VIEW.w / wide.width, VIEW.h / wide.height) * 0.94;
+    const zoom = overviewZoom(wide, px);
+    expect(zoom).toBeGreaterThan(fit * 1.5);
+    expect(BALL_RADIUS * zoom * px).toBeGreaterThanOrEqual(MIN_BALL_PX - 1e-9);
+  });
+
+  it("fills the axis it can when a hole won't fit, instead of leaving background", () => {
+    // A wide hole in a tall viewport: the whole height should be in use, and
+    // the panning should all be horizontal.
+    const px = pxPerUnit(390, 844);
+    // A hole tall enough to need the whole viewport, so the fit isn't capped
+    // at the authored scale.
+    const tall = { width: 900, height: 560 };
+    const zoom = overviewZoom(tall, px);
+    expect(zoom).toBeCloseTo((VIEW.h / tall.height) * 0.94, 6);
+    expect(zoom * tall.width).toBeGreaterThan(VIEW.w);
+  });
+
+  it("never demands more than the authored scale, however small the screen", () => {
+    const px = pxPerUnit(200, 380);
+    expect(overviewZoom(wide, px)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("cameraFocus", () => {
+  it("sits on the ball when the cup is on top of it", () => {
+    expect(cameraFocus(300, 300, 480)).toBe(300);
+  });
+
+  it("leans toward the cup", () => {
+    expect(cameraFocus(300, 400, 480)).toBeGreaterThan(300);
+    expect(cameraFocus(300, 200, 480)).toBeLessThan(300);
+  });
+
+  it("caps the lean so a distant cup can't drag the ball off screen", () => {
+    const view = 480;
+    for (const cup of [-9000, 0, 5000]) {
+      const focus = cameraFocus(300, cup, view);
+      // Ball's offset from the centre of the frame, as a fraction of a span.
+      expect(Math.abs(300 - focus) / view).toBeLessThanOrEqual(LEAD_MAX + 1e-9);
     }
   });
 });
