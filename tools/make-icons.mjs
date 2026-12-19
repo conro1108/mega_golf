@@ -4,7 +4,7 @@
  * The icon is a 32x32 grid scaled up with nearest-neighbour, so every square on
  * the home screen is an exact multiple of a source pixel and the art stays
  * crisp instead of turning into a resampled smudge. Colours come from the same
- * dusk palette the holes render with (see src/render/draw.ts).
+ * coastal palette the holes render with (see src/render/draw.ts).
  *
  *   node tools/make-icons.mjs
  */
@@ -17,21 +17,21 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const N = 32; // source grid
 
 const C = {
-  sky: ["#1b1540", "#201743", "#251b46", "#2b1f4a", "#31234d", "#392750", "#412a51", "#4a2e53"],
+  sky: ["#2171ce", "#3286e1", "#3999f5", "#41adf9", "#50c2ff", "#70d5ff", "#95e2fa", "#bcf3ee"],
   star: "#e8e4f0",
-  grassLit: "#63b061",
-  grass: "#3f7d46",
-  grassDim: "#2f4f36",
-  grassDeep: "#26402f",
+  grassLit: "#bae848",
+  grass: "#8bd33f",
+  grassDim: "#269948",
+  grassDeep: "#106041",
   shadow: "#2b4733",
   white: "#ffffff",
   dimple: "#ece8f6",
   ballShade: "#d7d1e6",
   ballDeep: "#b6accf",
-  ink: "#1b1730",
+  ink: "#0b203c",
   blush: "#f08ba9",
-  flag: "#f2d24b",
-  flagDim: "#c9a63c",
+  flag: "#ff3835",
+  flagDim: "#d92537",
   pole: "#e8e4f0",
   poleDim: "#9d94b8",
 };
@@ -55,7 +55,7 @@ const disc = (cx, cy, r, c) => {
   }
 };
 
-// Sky. Straight colour bands read as stripes at icon size, so the dusk ramp is
+// Sky. Straight colour bands read as stripes at icon size, so the sky ramp is
 // dithered between stops the way the art it is imitating would be.
 const BAYER = [
   [0, 8, 2, 10],
@@ -76,7 +76,7 @@ for (let y = 0; y < HORIZON; y++) {
   }
 }
 
-// A few stars, kept clear of the flag and the ball.
+// A few highlights, kept clear of the flag and the ball.
 for (const [x, y] of [
   [3, 5],
   [9, 2],

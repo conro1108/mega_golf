@@ -1,15 +1,4 @@
-/**
- * Engine tests, against synthetic holes rather than authored content.
- *
- * These replaced a golden fixture that pinned exact coordinates. Matter is an
- * iterative solver, so exact numbers aren't reproducible across machines and
- * pinning them would only produce a test that fails for no reason. What is
- * worth pinning is everything a fixture was really protecting: that the world
- * <-> Matter unit bridge is right (a shot launches at the speed it was asked
- * for, and a surface stops it where its rolling resistance says), that
- * materials stay ordered against each other, and that each rule fires when it
- * should.
- */
+/** Physics invariants, measured on synthetic holes in world units. */
 
 import { describe, expect, it } from "vitest";
 import {
@@ -102,8 +91,8 @@ describe("materials", () => {
   });
 
   it("gives green roughly the carry its rolling resistance predicts", () => {
-    // A constant deceleration a stops a launch of speed v after v²/2a — ~648
-    // units for green at the current GLIDE. Every hole is sized against that
+    // A constant deceleration a stops a launch of speed v after v²/2a — ~641
+    // units for green at full power. Every hole is sized against that
     // number, so drift here silently re-tunes all of them.
     expect(carry("green")).toBeGreaterThan(560);
     expect(carry("green")).toBeLessThan(740);
@@ -298,7 +287,7 @@ describe("terrain", () => {
   it("bounces off a wall instead of passing through it", () => {
     const game = createGame({
       ...floorRoom("green"),
-      // Inside green's 648-unit carry, so the ball genuinely arrives at it.
+      // Inside green's 641-unit carry, so the ball genuinely arrives at it.
       terrain: [{ material: "rubber", points: [[250, 1800], [290, 1800], [290, 2200], [250, 2200]] }],
     });
     const r = simulateShot(game, { angle: 0, power: MAX_POWER });

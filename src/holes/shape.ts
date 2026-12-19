@@ -1,18 +1,4 @@
-/**
- * Curve authoring for holes.
- *
- * Terrain is a polygon and Matter builds a body from its points, so a "curve"
- * here is a polyline dense enough to read as one — the engine never learns a
- * new primitive, and collision and materials are untouched.
- *
- * ## Why the sampling is coarse
- *
- * Vertices are spaced around a ball diameter apart rather than every pixel.
- * Denser than that and `Bodies.fromVertices` decomposes the silhouette into
- * far more parts than the shape needs, and the near-collinear ones are exactly
- * where a rolling ball catches. The renderer rounds corners at this scale
- * anyway (`traceShape`), so a ~14-unit chord draws as a genuine curve.
- */
+/** Course edges are sampled once and shared by the renderer and solver. */
 
 export type Pt = readonly [number, number];
 

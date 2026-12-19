@@ -26,7 +26,6 @@
 
 import {
   createGame,
-  destroyGame,
   maxPowerForLie,
   placeBall,
   simulateShot,
@@ -127,8 +126,7 @@ function cost(hole: Hole, r: ShotResult): number {
  * Play one candidate shot from a position, on a scratch engine.
  *
  * The scratch game is reused across the hundreds of candidates a single search
- * looks at — building a fresh one means re-running the convex decomposition of
- * every terrain silhouette, which costs far more than the shot does.
+ * looks at — building a fresh one means rebuilding the collision edges on every shot.
  */
 function tryShot(scratch: Game, from: { x: number; y: number }, shot: Shot): ShotResult {
   placeBall(scratch, from.x, from.y);
@@ -186,7 +184,7 @@ function chooseShot(
   // Refine around each finalist: half a coarse step of aim either way, and a
   // power step either way. This is where an ace-able line gets found at all —
   // 4 degrees of coarse resolution is 20 units of miss at cup range.
-  const dA = ((Math.PI * 2) / COARSE_ANGLES) / 2;
+  const dA = (Math.PI * 2) / COARSE_ANGLES / 2;
   const dP = cap / COARSE_POWERS / 2;
   const top = ranked.slice(0, FINALISTS);
   const finalists = [...top];
@@ -243,31 +241,26 @@ export function playHole(hole: Hole, opts: PlayOptions = {}): Attempt {
   const scratch = createGame(hole);
   const shots: Shot[] = [];
 
-  try {
-    // Let the tee settle, so the first lie is the one a player would see.
-    placeBall(game, hole.start[0], hole.start[1]);
-    for (let i = 0; i < 2000 && game.state === "moving"; i++) stepGame(game);
-    game.strokes = 0;
+  // Let the tee settle, so the first lie is the one a player would see.
+  placeBall(game, hole.start[0], hole.start[1]);
+  for (let i = 0; i < 2000 && game.state === "moving"; i++) stepGame(game);
+  game.strokes = 0;
 
-    while (game.state !== "holed" && game.strokes < cap) {
-      const power = maxPowerForLie(game.groundMaterial);
-      const from = { x: game.ball.position.x, y: game.ball.position.y };
-      const intent = chooseShot(hole, scratch, from, power, style, hands, rand);
-      const shot = shake(intent, hands, rand, power);
-      shots.push(shot);
-      simulateShot(game, shot);
-    }
-
-    return {
-      strokes: game.strokes,
-      holed: game.state === "holed",
-      shots,
-      gaveUp: game.state !== "holed",
-    };
-  } finally {
-    destroyGame(game);
-    destroyGame(scratch);
+  while (game.state !== "holed" && game.strokes < cap) {
+    const power = maxPowerForLie(game.groundMaterial);
+    const from = { x: game.ball.position.x, y: game.ball.position.y };
+    const intent = chooseShot(hole, scratch, from, power, style, hands, rand);
+    const shot = shake(intent, hands, rand, power);
+    shots.push(shot);
+    simulateShot(game, shot);
   }
+
+  return {
+    strokes: game.strokes,
+    holed: game.state === "holed",
+    shots,
+    gaveUp: game.state !== "holed",
+  };
 }
 
 /**
@@ -278,16 +271,11 @@ export function playHole(hole: Hole, opts: PlayOptions = {}): Attempt {
 export function bestLine(hole: Hole): Shot {
   const game = createGame(hole);
   const scratch = createGame(hole);
-  try {
-    placeBall(game, hole.start[0], hole.start[1]);
-    for (let i = 0; i < 2000 && game.state === "moving"; i++) stepGame(game);
-    const from = { x: game.ball.position.x, y: game.ball.position.y };
-    const cap = maxPowerForLie(game.groundMaterial);
-    return chooseShot(hole, scratch, from, cap, "bold", STEADY, rng(1));
-  } finally {
-    destroyGame(game);
-    destroyGame(scratch);
-  }
+  placeBall(game, hole.start[0], hole.start[1]);
+  for (let i = 0; i < 2000 && game.state === "moving"; i++) stepGame(game);
+  const from = { x: game.ball.position.x, y: game.ball.position.y };
+  const cap = maxPowerForLie(game.groundMaterial);
+  return chooseShot(hole, scratch, from, cap, "bold", STEADY, rng(1));
 }
 
 export interface Rating {

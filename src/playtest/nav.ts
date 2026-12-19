@@ -1,11 +1,8 @@
 /**
  * How far the cup is *by road*.
  *
- * The bot ranks candidate shots by how much closer to the cup they leave the
- * ball, and straight-line distance is a bad answer to that question: on Spin
- * Trap it parks the ball hard against the wall the cup sits behind — twenty
- * units away, no shot from there — and calls it progress, forever. Every maze
- * in the game is a local minimum for a Euclidean heuristic.
+ * A straight-line estimate rewards positions behind walls, even when the
+ * next shot would have to travel most of the way back to the tee.
  *
  * So: rasterise the hole once, flood-fill outward from the cup through open
  * space, and read the distance field back. It is not a plan — the bot still
@@ -15,7 +12,7 @@
 
 import { pointInPolygon, type Hole } from "../engine/world";
 
-/** Grid resolution, in world units. One ball diameter. */
+/** Grid resolution, in world units. Finer than a ball radius. */
 const CELL = 6;
 
 /** Returned for a position with no route to the cup at all. */
@@ -50,7 +47,7 @@ function build(hole: Hole): NavField {
     for (let c = 0; c < cols; c++) {
       const x = (c + 0.5) * CELL;
       const y = (r + 0.5) * CELL;
-      let solid = false;
+      let solid = !!hole.coast && !pointInPolygon(x, y, hole.coast);
       for (const t of hole.terrain) {
         if (pointInPolygon(x, y, t.points)) {
           solid = true;

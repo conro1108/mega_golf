@@ -19,7 +19,6 @@
 
 import {
   createGame,
-  destroyGame,
   maxPowerForLie,
   placeBall,
   simulateShot,
@@ -54,7 +53,6 @@ for (const hole of holes) {
     game.strokes = 0;
     if (simulateShot(game, shake(line, HUMAN, rand, cap)).state === "holed") holed += 1;
   }
-  destroyGame(game);
 
   console.log(
     `${hole.name.padEnd(18)} best line aces ${((holed / TRIALS) * 100).toFixed(0).padStart(3)}%` +

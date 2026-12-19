@@ -1,290 +1,303 @@
-/**
- * The play surface: canvas sizing, pointer input, camera, and the render loop.
- *
- * This is deliberately *not* React. Matter's `Runner` drives physics on its own
- * clock and the frame redraws whatever it did — sixty updates a second, none of
- * which any component wants to re-render on. So React owns the shell (which
- * screen you're on, the scorecard, the HUD numbers) and this owns the frame,
- * with `onSnapshot` as the narrow bridge between them: it fires only when a
- * value the HUD actually shows has changed.
- */
-
 import {
   createGame,
-  destroyGame,
   maxPowerForLie,
-  pauseGame,
   powerForDrag,
-  runGame,
+  stepGame,
   strike,
   type Game,
+  type Impact,
 } from "./engine/game";
-import type { Hole, MaterialId, Shot } from "./engine/world";
-import { draw, drawAim, SINK_FRAMES } from "./render/draw";
-import { VIEW, cameraAxis, cameraFocus, fitCanvas, overviewZoom, wholeHoleZoom } from "./render/view";
+import type { MaterialId, Shot } from "./engine/world";
+import { STEP_MS } from "./engine/units";
+import { scene, type Frame, type Trail } from "./render/draw";
+import { fitCanvas, type View } from "./render/view";
+import { HOLES } from "./holes";
+import type { Sound } from "./audio";
 
-const MAX_DRAG = 70;
-/** Minimum drag to register as a shot at all — small enough to allow a real gentle tap-in. */
-const MIN_POWER = 6;
-
-/** Everything the React shell needs to know about a hole in progress. */
 export interface Snapshot {
   strokes: number;
-  holed: boolean;
-  /** The lie the next shot plays from; a sand lie caps power. */
+  power: number | null;
+  rolling: boolean;
   lie: MaterialId;
+  message: string;
 }
 
-export interface SessionHooks {
-  onSnapshot(s: Snapshot): void;
-  /** Fired once, the moment the ball drops, with the shots that got it there. */
-  onHoled(strokes: number, shots: readonly Shot[]): void;
+interface Hooks {
+  snapshot(s: Snapshot): void;
+  holed(strokes: number, shots: readonly Shot[]): void;
+}
+
+const feedback: Partial<Record<Impact, string>> = {
+  spin: "Backspin!",
+  splash: "Splash!  +1 stroke",
+  boost: "Speed boost!",
+  warp: "Tunnel jump!",
+  checkpoint: "Checkpoint!",
+  rim: "Too fast!",
+};
+
+// Sample a private simulation by distance so the guide follows actual banks,
+// drag, and portals. Limit its reach so long combinations still take skill.
+export function preview(game: Game, shot: Shot): Trail {
+  const sim = createGame(game.hole);
+  const p = game.ball.position;
+  sim.ball.position = { ...p };
+  sim.safe = { ...p };
+  sim.groundMaterial = game.groundMaterial;
+  sim.inPortal = game.inPortal;
+  sim.checkpointsHit = [...game.checkpointsHit];
+  const path: Trail = [];
+  strike(sim, shot);
+  let last = p;
+  while (sim.state === "moving" && path.length < 21) {
+    stepGame(sim);
+    if (sim.splash) return [...path, sim.splash];
+    const q = sim.ball.position;
+    if (Math.hypot(q.x - last.x, q.y - last.y) > 14) {
+      last = { ...q };
+      path.push(last);
+    }
+  }
+  path.push(sim.state === "moving" ? null : { ...sim.ball.position });
+  return path;
 }
 
 export class PlaySession {
   private ctx: CanvasRenderingContext2D;
-  private game: Game | null = null;
-  private ghost: { game: Game; shots: readonly Shot[]; next: number } | null = null;
-
-  private scale = 1;
-  private camX = 0;
-  private camY = 0;
-  // A hole is read as a room rather than chased into with a follow camera, so
-  // the zoom is whatever fits it — down to the legibility floor in `view.ts`,
-  // past which it stops zooming out and the camera starts moving instead.
-  private zoom = 1;
-  /** The zoom the ball is watched at: `overviewZoom`, this screen, this hole. */
-  private playZoom = 1;
-  /**
-   * The zoom the *shot* is aimed at. On a screen big enough to hold the hole
-   * these are the same number and nothing moves. Where they aren't, pulling
-   * back pulls the camera out to the whole room and releasing settles it back
-   * in: a shot is chosen against the layout and watched up close, and neither
-   * half has to be given up to fix the other.
-   */
-  private aimZoom = 1;
-
-  private dragging = false;
-  private dragStart = { x: 0, y: 0 };
-  private aimAngle = 0;
-  private aimPower = 0;
-
-  private holedFrames = 0;
-  private reported = false;
-  private last: Snapshot = { strokes: 0, holed: false, lie: "green" };
+  private game: Game;
+  private view!: View;
+  private paint!: ReturnType<typeof scene>;
+  private shots: Shot[] = [];
+  private ghost?: { game: Game; shots: readonly Shot[]; next: number };
+  private frame: Frame = { time: 0, trail: [], aim: [], sink: 0 };
+  private drag?: { id: number; x: number; y: number };
+  private angle = 0;
+  private pull: number | null = null;
+  private paused = false;
+  private lastTick = 0;
+  private elapsed = 0;
+  private message = "";
+  private messageUntil = 0;
+  private done = false;
+  private last?: Snapshot;
   private raf = 0;
+  private events = new AbortController();
+  private reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private hooks: SessionHooks,
+    private index: number,
+    private sound: Sound,
+    private hooks: Hooks,
   ) {
     this.ctx = canvas.getContext("2d")!;
-    canvas.addEventListener("pointerdown", this.onPointerDown);
-    canvas.addEventListener("pointermove", this.onPointerMove);
-    canvas.addEventListener("pointerup", this.onRelease);
-    canvas.addEventListener("pointercancel", this.onRelease);
-    window.addEventListener("resize", this.resize);
+    this.game = createGame(HOLES[index]);
+    const opts = { signal: this.events.signal };
+    canvas.addEventListener("pointerdown", this.down, opts);
+    canvas.addEventListener("pointermove", this.move, opts);
+    canvas.addEventListener("pointerup", this.up, opts);
+    canvas.addEventListener("lostpointercapture", this.cancelPointer, opts);
+    canvas.addEventListener("pointercancel", this.cancelPointer, opts);
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault(), opts);
+    window.addEventListener("resize", this.resize, opts);
+    window.addEventListener("blur", this.cancel, opts);
+    window.addEventListener("keydown", this.key, opts);
     this.resize();
-    this.raf = requestAnimationFrame(this.frame);
+    this.raf = requestAnimationFrame(this.animate);
   }
 
-  destroy(): void {
+  destroy() {
     cancelAnimationFrame(this.raf);
-    window.removeEventListener("resize", this.resize);
-    this.canvas.removeEventListener("pointerdown", this.onPointerDown);
-    this.canvas.removeEventListener("pointermove", this.onPointerMove);
-    this.canvas.removeEventListener("pointerup", this.onRelease);
-    this.canvas.removeEventListener("pointercancel", this.onRelease);
-    this.clearGames();
+    this.events.abort();
   }
 
-  private clearGames(): void {
-    if (this.game) destroyGame(this.game);
-    if (this.ghost) destroyGame(this.ghost.game);
-    this.game = null;
-    this.ghost = null;
+  pause(value: boolean) {
+    this.paused = value;
+    this.lastTick = 0;
+    if (value) this.cancel();
   }
 
-  /** Open a hole, optionally with a past best run to replay as a ghost. */
-  load(hole: Hole, ghostShots: readonly Shot[] | null): void {
-    this.clearGames();
-    this.game = createGame(hole);
-    runGame(this.game);
-
-    if (ghostShots && ghostShots.length > 0) {
-      const g = createGame(hole);
-      runGame(g);
-      this.ghost = { game: g, shots: ghostShots, next: 0 };
-    }
-
-    this.shots = [];
-    this.holedFrames = 0;
-    this.reported = false;
-    this.setZooms(hole);
-    this.zoom = this.playZoom;
-    this.dragging = false;
-    this.aimPower = 0;
-    this.updateCamera(true);
-    this.publish();
+  setGhost(shots?: readonly Shot[]) {
+    this.ghost = shots?.length ? { game: createGame(this.game.hole), shots, next: 0 } : undefined;
+    this.frame.ghost = undefined;
   }
 
-  /** Shots taken this attempt, recorded so a new best can be replayed later. */
-  private shots: Shot[] = [];
-
-  /** Stop stepping physics — used while the shell is showing another screen. */
-  pause(): void {
-    if (this.game) pauseGame(this.game);
-    if (this.ghost) pauseGame(this.ghost.game);
-  }
-
-  private publish(): void {
-    if (!this.game) return;
-    const next: Snapshot = {
-      strokes: this.game.strokes,
-      holed: this.game.state === "holed",
-      lie: this.game.groundMaterial,
-    };
-    if (
-      next.strokes !== this.last.strokes ||
-      next.holed !== this.last.holed ||
-      next.lie !== this.last.lie
-    ) {
-      this.last = next;
-      this.hooks.onSnapshot(next);
-    }
-  }
-
-  private currentMaxPower(): number {
-    return maxPowerForLie(this.game?.groundMaterial);
-  }
-
-  private resize = (): void => {
-    const prevW = VIEW.w;
-    const prevH = VIEW.h;
-    this.scale = fitCanvas(this.canvas, this.ctx);
-    // Mobile browsers fire `resize` every time the URL bar collapses; snapping
-    // the camera on each of those would be a visible lurch mid-shot. The zoom
-    // has to be recomputed with it: the viewport took a new shape, so what
-    // fits the hole changed.
-    if (this.game && (VIEW.w !== prevW || VIEW.h !== prevH)) {
-      this.setZooms(this.game.hole);
-      this.zoom = this.dragging ? this.aimZoom : this.playZoom;
-      this.updateCamera(true);
-    }
+  private resize = () => {
+    this.cancel();
+    this.view = fitCanvas(this.canvas, this.game.hole);
+    this.paint = scene(this.view, this.index);
+    this.paint(this.ctx, this.game, this.frame);
   };
 
-  private setZooms(hole: Hole): void {
-    this.playZoom = overviewZoom(hole, this.scale);
-    this.aimZoom = wholeHoleZoom(hole);
+  private spin() {
+    const game = this.game;
+    if (game.state !== "moving" || game.spinAt !== undefined) return;
+    game.spinAt = game.steps;
+    this.shots[this.shots.length - 1].spinAt = game.steps;
   }
 
-  private updateCamera(snap: boolean): void {
-    if (!this.game) return;
-    const p = this.game.ball.position;
-    const [cupX, cupY] = this.game.hole.cup;
-    // At this zoom one screen covers `VIEW.w / zoom` world units — the camera
-    // has to clamp against that, or a hole that fits pins itself to a corner.
-    const spanX = VIEW.w / this.zoom;
-    const spanY = VIEW.h / this.zoom;
-    const targetX = cameraAxis(cameraFocus(p.x, cupX, spanX), this.game.hole.width, spanX);
-    const targetY = cameraAxis(cameraFocus(p.y, cupY, spanY), this.game.hole.height, spanY);
-    if (snap) {
-      this.camX = targetX;
-      this.camY = targetY;
-    } else {
-      this.camX += (targetX - this.camX) * 0.12;
-      this.camY += (targetY - this.camY) * 0.12;
-    }
-  }
-
-  private onPointerDown = (e: PointerEvent): void => {
-    if (!this.game) return;
+  private down = (e: PointerEvent) => {
+    if (this.paused || this.drag || !e.isPrimary || e.button !== 0) return;
+    if (this.game.state !== "resting") return this.spin();
     e.preventDefault();
-    if (this.game.state !== "resting") return;
-    this.dragging = true;
-    this.dragStart = { x: e.clientX, y: e.clientY };
-    this.aimPower = 0;
+    this.canvas.focus({ preventScroll: true });
+    this.sound.unlock();
     this.canvas.setPointerCapture(e.pointerId);
+    this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this.aim(0, 0);
   };
 
-  private onPointerMove = (e: PointerEvent): void => {
-    if (!this.dragging) return;
-    // Pull back away from the intended direction, slingshot style.
-    const dx = (this.dragStart.x - e.clientX) / this.scale;
-    const dy = (this.dragStart.y - e.clientY) / this.scale;
-    const len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 0.001) {
-      this.aimPower = 0;
+  private move = (e: PointerEvent) => {
+    if (!this.drag || e.pointerId !== this.drag.id) return;
+    const dx = this.drag.x - e.clientX,
+      dy = this.drag.y - e.clientY;
+    const max = Math.max(110, Math.min(200, innerHeight * 0.24, innerWidth * 0.39));
+    const fraction = Math.max(0, (Math.hypot(dx, dy) - 6) / max);
+    // A little extra precision close to the ball.
+    this.aim(this.view.angle(dx, dy), Math.min(1, fraction ** 1.32));
+  };
+
+  private up = (e: PointerEvent) => {
+    if (e.pointerId !== this.drag?.id) return;
+    this.move(e);
+    this.fire();
+  };
+
+  private cancelPointer = (e: PointerEvent) => {
+    if (e.pointerId === this.drag?.id) this.cancel();
+  };
+
+  private cancel = () => {
+    this.drag = undefined;
+    this.pull = null;
+    this.frame.aim = [];
+    this.publish();
+  };
+
+  private key = (e: KeyboardEvent) => {
+    if (this.paused || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") return this.cancel();
+    if (this.drag || (e.target instanceof HTMLButtonElement && !e.key.startsWith("Arrow"))) return;
+    if (this.game.state !== "resting") {
+      if (e.key === " " && !e.repeat) this.spin();
       return;
     }
-    this.aimAngle = Math.atan2(dy, dx);
-    this.aimPower = powerForDrag(len / MAX_DRAG, this.currentMaxPower());
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter", "Escape"].includes(e.key)) return;
+    e.preventDefault();
+    this.sound.unlock();
+    this.canvas.focus({ preventScroll: true });
+    if (e.key === " " || e.key === "Enter") {
+      if (this.pull !== null && !e.repeat) this.fire();
+      return;
+    }
+    const p = this.game.ball.position;
+    const [cx, cy] = this.game.hole.cup;
+    let angle = this.pull === null ? Math.atan2(cy - p.y, cx - p.x) : this.angle;
+    let power = this.pull ?? 0.38;
+    const turn = e.shiftKey ? 0.004 : 0.036;
+    if (e.key === "ArrowLeft") angle -= turn;
+    if (e.key === "ArrowRight") angle += turn;
+    if (e.key === "ArrowUp") power += e.shiftKey ? 0.005 : 0.025;
+    if (e.key === "ArrowDown") power -= e.shiftKey ? 0.005 : 0.025;
+    this.aim(angle, Math.min(1, Math.max(0.005, power)));
   };
 
-  private onRelease = (): void => {
-    if (!this.dragging || !this.game) return;
-    this.dragging = false;
-    if (this.aimPower < MIN_POWER) return;
-    const shot: Shot = { angle: this.aimAngle, power: this.aimPower };
-    this.shots.push(shot);
-    strike(this.game, shot);
-    this.aimPower = 0;
+  private shot(): Shot {
+    return {
+      angle: this.angle,
+      power: powerForDrag(this.pull ?? 0, maxPowerForLie(this.game.groundMaterial)),
+    };
+  }
+
+  private aim(angle: number, pull: number) {
+    this.angle = angle;
+    this.pull = pull;
+    this.frame.aim = pull > 0 ? preview(this.game, this.shot()) : [];
     this.publish();
-  };
+  }
 
-  private advanceGhost(): void {
-    const g = this.ghost;
-    if (!g) return;
-    if (g.game.state === "resting" && g.next < g.shots.length) {
-      strike(g.game, g.shots[g.next]);
-      g.next += 1;
+  private fire() {
+    if (this.pull && this.pull > 0.001 && this.game.state === "resting") {
+      const shot = this.shot();
+      this.shots.push(shot);
+      strike(this.game, shot);
+      this.message = "";
+      this.sound.play("putt");
+    }
+    this.cancel();
+  }
+
+  private publish() {
+    const next: Snapshot = {
+      strokes: this.game.strokes,
+      power: this.pull === null ? null : Math.round(this.pull * 100),
+      rolling: this.game.state === "moving",
+      lie: this.game.groundMaterial,
+      message:
+        this.message || (this.game.state === "moving" && this.game.spinAt !== undefined ? "Backspin" : ""),
+    };
+    if (!this.last || (Object.keys(next) as (keyof Snapshot)[]).some((k) => this.last![k] !== next[k])) {
+      this.last = next;
+      this.hooks.snapshot(next);
     }
   }
 
-  private frame = (): void => {
-    this.raf = requestAnimationFrame(this.frame);
-    const game = this.game;
-    if (!game) return;
-
-    this.advanceGhost();
-
-    // Ease between the aiming and watching zooms rather than cutting: a cut
-    // costs you the moment you'd use to re-find the ball.
-    const wanted = this.dragging ? this.aimZoom : this.playZoom;
-    this.zoom += (wanted - this.zoom) * 0.16;
-    if (Math.abs(wanted - this.zoom) < 0.002) this.zoom = wanted;
-
-    this.updateCamera(false);
-
-    if (game.state === "holed") {
-      if (!this.reported) {
-        this.reported = true;
-        this.hooks.onHoled(game.strokes, this.shots);
+  private step() {
+    const ghost = this.ghost;
+    if (ghost) {
+      if (ghost.game.state === "resting" && ghost.next < ghost.shots.length)
+        strike(ghost.game, ghost.shots[ghost.next++]);
+      stepGame(ghost.game);
+      this.frame.ghost = ghost.game.state === "moving" ? ghost.game.ball.position : undefined;
+    }
+    const g = this.game;
+    if (g.state !== "moving") return;
+    stepGame(g);
+    if (g.impact) {
+      const impact = g.impact;
+      this.sound.play(impact);
+      this.frame.effect = {
+        point: { ...(g.splash ?? g.ball.position) },
+        age: 0,
+        color: impact === "splash" ? "#54eaff" : "#ffe952",
+      };
+      if (impact === "warp" || impact === "splash") this.frame.trail = [];
+      if (feedback[impact]) {
+        this.message = feedback[impact]!;
+        this.messageUntil = this.frame.time + 1.2;
       }
-      if (this.holedFrames < SINK_FRAMES) this.holedFrames += 1;
+    }
+    if (this.game.state === "holed") {
+      this.sound.play("cup");
+      this.frame.effect = { point: { ...g.ball.position }, age: 0, color: "#ffde3e" };
+    }
+  }
+
+  private animate = (now: number) => {
+    this.raf = requestAnimationFrame(this.animate);
+    if (this.paused) return;
+    const dt = this.lastTick ? Math.min(60, now - this.lastTick) : 0;
+    this.lastTick = now;
+    const f = this.frame,
+      g = this.game;
+    f.time += dt / 1000;
+    this.elapsed += dt;
+    while (this.elapsed >= STEP_MS) {
+      this.elapsed -= STEP_MS;
+      this.step();
+    }
+    if (f.effect && (f.effect.age += dt / 1000) > 0.33) f.effect = undefined;
+    if (f.time > this.messageUntil) this.message = "";
+    if (g.state === "moving") f.trail.push({ ...g.ball.position });
+    if (f.trail.length > 10 || g.state !== "moving") f.trail.shift();
+    if (g.state === "holed") {
+      f.sink += dt / 390;
+      if (!this.done && f.sink > 1.55) {
+        this.done = true;
+        this.hooks.holed(g.strokes, this.shots);
+      }
     }
     this.publish();
-
-    draw(
-      this.ctx,
-      game,
-      this.camX,
-      this.camY,
-      this.ghost ? this.ghost.game.ball.position : null,
-      this.holedFrames / SINK_FRAMES,
-      this.zoom,
-    );
-    if (this.dragging && this.aimPower > 0) {
-      drawAim(
-        this.ctx,
-        game,
-        this.camX,
-        this.camY,
-        this.aimAngle,
-        this.aimPower,
-        this.currentMaxPower(),
-        this.zoom,
-      );
-    }
+    this.paint(this.ctx, g, { ...f, time: this.reduced ? 0 : f.time, sink: Math.min(1, f.sink) });
   };
 }
